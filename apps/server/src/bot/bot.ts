@@ -37,7 +37,11 @@ import {
 
 // The placeholder keeps the constructor from throwing while the app is still in
 // setup mode; bot.start() is never called before the token is configured.
-export const bot = new Bot(config.TELEGRAM_BOT_TOKEN || "0:SETUP_PLACEHOLDER");
+// apiRoot: the official endpoint by default; override via TELEGRAM_API_ROOT on
+// hosts whose network blocks Telegram's IP range (relay through a Worker).
+export const bot = new Bot(config.TELEGRAM_BOT_TOKEN || "0:SETUP_PLACEHOLDER", {
+  client: { apiRoot: config.TELEGRAM_API_ROOT },
+});
 
 /** The LLM insists on markdown and Telegram renders it literally: always strip it. */
 function stripMarkdown(text: string): string {

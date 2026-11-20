@@ -26,6 +26,11 @@ const stripTrailingSlashes = (url: string) => url.replace(/\/+$/, "");
 export const settingsSchema = z.object({
   TELEGRAM_BOT_TOKEN: z.string().min(10),
   TELEGRAM_ALLOWED_USER_ID: z.coerce.number().int().positive(),
+  // Where the bot's HTTP client reaches the Telegram Bot API. Default is the
+  // official endpoint; override on hosts whose network blocks Telegram's IP
+  // range (relay through a Cloudflare Worker proxying /bot* to api.telegram.org).
+  // Env-only (like PORT): it is routing infrastructure, not a user setting.
+  TELEGRAM_API_ROOT: z.string().url().transform(stripTrailingSlashes).default("https://api.telegram.org"),
   // Which API the agent talks to. Only the active provider's key is required.
   // gemini = Google AI Studio free tier through the official OpenAI-compatible
   // endpoint (stage 5).
@@ -120,6 +125,12 @@ export type SettingKey = keyof Settings;
 export const looseSettingsSchema = z.object({
   TELEGRAM_BOT_TOKEN: z.string().default("").catch(""),
   TELEGRAM_ALLOWED_USER_ID: z.coerce.number().int().positive().default(0).catch(0),
+  TELEGRAM_API_ROOT: z
+    .string()
+    .url()
+    .transform(stripTrailingSlashes)
+    .default("https://api.telegram.org")
+    .catch("https://api.telegram.org"),
   LLM_PROVIDER: z.enum(["gemini", "openrouter", "openai"]).default("openrouter").catch("openrouter"),
   LLM_FALLBACK_PROVIDER: z.enum(["", "gemini", "openrouter", "openai"]).default("").catch(""),
   LLM_ENABLED: z.coerce.boolean().default(true).catch(true),
@@ -205,9 +216,10 @@ export const SECRET_KEYS = [
 /**
  * Configurable through the environment only. DATABASE_PATH locates the DB
  * itself; PORT has to match the container/PaaS port mapping, so changing it from
- * a page served on that very port could only ever take the page down.
+ * a page served on that very port could only ever take the page down;
+ * TELEGRAM_API_ROOT is the bot's upstream routing (same reasoning).
  */
-export const ENV_ONLY_KEYS = ["DATABASE_PATH", "PORT"] as const;
+export const ENV_ONLY_KEYS = ["DATABASE_PATH", "PORT", "TELEGRAM_API_ROOT"] as const;
 
 /** Managed by the app, never shown nor editable in the UI. */
 export const HIDDEN_KEYS = ["WEB_SESSION_SECRET"] as const;
@@ -294,6 +306,7 @@ export const SETTINGS_META: Record<Exclude<SettingKey, "WEB_SESSION_SECRET">, Se
   PUBLIC_URL: { group: "server", secret: false, envOnly: false },
   PORT: { group: "server", secret: false, envOnly: true },
   DATABASE_PATH: { group: "server", secret: false, envOnly: true },
+  TELEGRAM_API_ROOT: { group: "server", secret: false, envOnly: true },
   WEB_PASSWORD: { group: "web", secret: true, envOnly: false },
   TIMEZONE: { group: "preferences", secret: false, envOnly: false },
   LANGUAGE: { group: "preferences", secret: false, envOnly: false },
