@@ -15,6 +15,7 @@
     "@hono/node-server": "^2.1.9",
     "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4",
+    "fflate": "^0.8.3",
     "googleapis": "^174.0.1",
     "grammy": "^1.46.0",
     "hono": "^4.13.19",
