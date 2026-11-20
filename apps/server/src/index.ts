@@ -12,6 +12,7 @@ import { calendarWriteRoutes } from "./http/calendar.js";
 import { onApplyRestart, settingsRoutes } from "./http/settings.js";
 import { setupRoutes } from "./http/setup.js";
 import { bot, setBotRunning } from "./bot/bot.js";
+import { telegramCommands } from "./bot/menu.js";
 import { startScheduler } from "./scheduler.js";
 import { migrateGoogleTokensEncryption } from "./google/auth.js";
 import { tokenEncryptionKey } from "./crypto/secrets.js";
@@ -99,6 +100,11 @@ onApplyRestart(async () => {
 });
 
 if (isConfigured()) {
+  // Командное меню Telegram описывается текущим языком интерфейса; при смене
+  // LANGUAGE процесс перезапускается настройками и опишется заново.
+  void bot.api
+    .setMyCommands(telegramCommands())
+    .catch((err) => console.warn("setMyCommands failed:", (err as Error).message));
   bot
     .start({
       onStart: (me) => {

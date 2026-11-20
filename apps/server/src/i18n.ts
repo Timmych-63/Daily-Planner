@@ -9,7 +9,7 @@ import { config } from "./config.js";
  * hard-coded strings.
  */
 
-const es = {
+export const es = {
   startNeedsGoogle:
     "¡Hola! Soy Reorganizo 🗓\n\nPara empezar necesito acceso a tu Google Calendar y Google Tasks. Entra aquí y acepta:\n{url}\n\nCuando termines, mándame tu horario o lo que necesites.",
   startReady:
@@ -176,11 +176,66 @@ const es = {
 
   diagUsage: "IA hoy: {calls} pedido(s), {errors} error(es), {tokens} tokens.",
   setupLlmNoKey: "Primero guardá la API key de {provider}.",
+
+  // Stage 6: Telegram menu, task screens and no-LLM actions
+  menuTitle: "¿Qué hacemos? Elegí una sección:",
+  menuToday: "📋 Hoy",
+  menuWeek: "📅 Semana",
+  menuCats: "📁 Categorías",
+  menuAdd: "➕ Agregar",
+  menuRepeat: "🔁 Repetidos",
+  menuOverdue: "⚠️ Vencidas",
+  menuAi: "🤖 Asistente IA",
+  menuStats: "📊 Estadísticas",
+  menuSettings: "⚙️ Ajustes",
+  menuHint: "Podés escribir libremente en cualquier momento: sigo procesando mensajes como siempre.",
+  cmdMenu: "Menú principal",
+  cmdPlan: "Plan del día",
+  cmdSync: "Sincronizar tareas con Google",
+  cmdDiag: "Diagnóstico del asistente IA",
+  cmdDup: "Buscar eventos duplicados",
+  cmdWeb: "Panel web",
+  todayHeader: "📋 Hoy — {date}",
+  todayEmpty: "Nada pendiente para hoy 🎉",
+  weekHeader: "📅 Semana {from} — {to}",
+  weekEmpty: "Semana vacía.",
+  catsHeader: "📁 Categorías de las tareas:",
+  catsEmpty: "Todavía no hay categorías asignadas.",
+  catsUnnamed: "Categoría #{id}",
+  catsNote: "Los nombres y la fusión de categorías se proponen por IA y se confirman a mano.",
+  repeatHeader: "🔁 Tareas repetidas:",
+  repeatEmpty: "No hay tareas repetidas.",
+  overdueHeader: "⚠️ Vencidas:",
+  overdueEmpty: "Nada vencido 👍",
+  addHint:
+    "Escribime qué querés agregar, por ejemplo: «comprar pan mañana», «clase de matemática el martes 10:00», «recordame llamar a mamá el viernes a las 19». Yo armo la propuesta y me confirmás con el botón.",
+  aiHintOn: "🤖 Asistente activo: {provider}, modelo {model}.\n{usage}\nEscribí lo que necesitás en palabras libres.",
+  aiHintOff: "🤖 El asistente IA está apagado en los ajustes. Los botones y recordatorios siguen funcionando.",
+  statsHeader: "📊 Estadísticas:",
+  statsTasks: "✅ Tareas: {active} activas, {overdue} vencidas, {done7} completadas en 7 días.",
+  statsReminders: "🔔 Recordatorios activos: {count}.",
+  settingsHeader: "⚙️ Ajustes actuales:",
+  settingsLang: "Idioma: {lang}",
+  settingsProvider: "IA: {provider} ({model})",
+  settingsWeb: "Panel web: {url}",
+  taskBtnDelete: "🗑 Borrar",
+  taskBtnPriority: "🏷 Prioridad",
+  taskBtnOpen: "ℹ️ Detalles",
+  taskDeleteConfirm: "¿Seguro que querés borrar «{title}»? El historial se conserva.",
+  taskDeleted: "🗑 Borrada (el historial se conserva).",
+  taskDoneAlready: "Ya estaba completada.",
+  taskGone: "La tarea ya no existe.",
+  taskPrioritySet: "🏷 Prioridad: {level}.",
+  taskDue: "Vence: {date} {time}",
+  taskNoTime: "(sin hora)",
+  taskCategory: "Categoría: {name}",
+  taskDuration: "Duración: {min} min",
+  taskNotes: "Notas: {notes}",
 } as const;
 
 export type MessageKey = keyof typeof es;
 
-const en: Record<MessageKey, string> = {
+export const en: Record<MessageKey, string> = {
   startNeedsGoogle:
     "Hi! I'm Reorganizo 🗓\n\nTo get started I need access to your Google Calendar and Google Tasks. Open this and approve:\n{url}\n\nOnce you're done, send me your schedule or whatever you need.",
   startReady:
@@ -341,15 +396,297 @@ const en: Record<MessageKey, string> = {
   prioHigh: "High",
 
   diagUsage: "AI today: {calls} request(s), {errors} error(s), {tokens} tokens.",
+
+  // Stage 6: Telegram menu, task screens and no-LLM actions
+  menuTitle: "What shall we do? Pick a section:",
+  menuToday: "📋 Today",
+  menuWeek: "📅 Week",
+  menuCats: "📁 Categories",
+  menuAdd: "➕ Add",
+  menuRepeat: "🔁 Repeating",
+  menuOverdue: "⚠️ Overdue",
+  menuAi: "🤖 AI assistant",
+  menuStats: "📊 Stats",
+  menuSettings: "⚙️ Settings",
+  menuHint: "You can also just write freely at any time: messages keep working as always.",
+  cmdMenu: "Main menu",
+  cmdPlan: "Day plan",
+  cmdSync: "Sync tasks with Google",
+  cmdDiag: "AI assistant diagnostics",
+  cmdDup: "Find duplicate events",
+  cmdWeb: "Web dashboard",
+  todayHeader: "📋 Today — {date}",
+  todayEmpty: "Nothing pending for today 🎉",
+  weekHeader: "📅 Week {from} — {to}",
+  weekEmpty: "Empty week.",
+  catsHeader: "📁 Task categories:",
+  catsEmpty: "No categories assigned yet.",
+  catsUnnamed: "Category #{id}",
+  catsNote: "Category names and merges are proposed by the AI and confirmed manually.",
+  repeatHeader: "🔁 Repeating tasks:",
+  repeatEmpty: "No repeating tasks.",
+  overdueHeader: "⚠️ Overdue:",
+  overdueEmpty: "Nothing overdue 👍",
+  addHint:
+    "Tell me what to add, e.g. \"buy bread tomorrow\", \"math class Tuesday 10:00\", \"remind me to call mom Friday at 7pm\". I'll draft it and you confirm with the button.",
+  aiHintOn: "🤖 Assistant active: {provider}, model {model}.\n{usage}\nWrite what you need in free words.",
+  aiHintOff: "🤖 The AI assistant is off in settings. Buttons and reminders keep working.",
+  statsHeader: "📊 Stats:",
+  statsTasks: "✅ Tasks: {active} active, {overdue} overdue, {done7} completed in 7 days.",
+  statsReminders: "🔔 Active reminders: {count}.",
+  settingsHeader: "⚙️ Current settings:",
+  settingsLang: "Language: {lang}",
+  settingsProvider: "AI: {provider} ({model})",
+  settingsWeb: "Web dashboard: {url}",
+  taskBtnDelete: "🗑 Delete",
+  taskBtnPriority: "🏷 Priority",
+  taskBtnOpen: "ℹ️ Details",
+  taskDeleteConfirm: "Delete \"{title}\"? The history is kept.",
+  taskDeleted: "🗑 Deleted (history is kept).",
+  taskDoneAlready: "Already completed.",
+  taskGone: "The task no longer exists.",
+  taskPrioritySet: "🏷 Priority: {level}.",
+  taskDue: "Due: {date} {time}",
+  taskNoTime: "(no time)",
+  taskCategory: "Category: {name}",
+  taskDuration: "Duration: {min} min",
+  taskNotes: "Notes: {notes}",
 };
 
-const tables: Record<"es" | "en", Record<MessageKey, string>> = { es, en };
+/**
+ * Русская таблица (этап 6, §14): полный словарь. Record<MessageKey, string>
+ * не даёт собраться сборке, если в ru забыли хотя бы один ключ es — полнота
+ * проверяется и тестом, и компилятором.
+ */
+export const ru: Record<MessageKey, string> = {
+  startNeedsGoogle:
+    "Привет! Я Reorganizo 🗓\n\nЧтобы начать, мне нужен доступ к вашему Google Календарю и Google Tasks. Откройте эту ссылку и разрешите доступ:\n{url}\n\nКогда закончите, напишите мне своё расписание или что нужно сделать.",
+  startReady:
+    "Привет! Я Reorganizo 🗓 Скажите, что нужно: составить расписание, что-то записать, напоминание, заметку или задачу.",
+  webPanel: "Ваша панель (только чтение): {url}",
+  historyReset: "Память переписки очищена. Начинаем с чистого листа 🙂",
+  needsGoogle: "Сначала подключите Google здесь: {url} — и продолжим.",
+  agentError: "Не получилось обработать это 😞\n{message}",
+
+  btnConfirm: "✅ Подтвердить",
+  btnCancel: "❌ Отмена",
+  btnSeen: "✅ Понял",
+  toastExecuting: "Выполняю...",
+  toastCancelled: "Отменено",
+  toastAcked: "Подтверждено 👍",
+  markCancelled: "❌ Отменено.",
+  markSeen: "✅ Отмечено.",
+
+  agentDone: "Готово.",
+  agentTooManySteps:
+    "Мне не хватило шагов, чтобы доделать это (слишком много операций подряд). Попробуйте разбить запрос на части.",
+  pendingGone: "Это действие уже не в ожидании.",
+  nothingPending:
+    "Сейчас нет ни одного предложения на подтверждении. Напишите, что нужно, и я подготовлю 👍",
+  cardNotShown:
+    "Не смог показать карточку подтверждения, поэтому отменил предложение, чтобы не оставить всё на середине. Напишите запрос ещё раз, пожалуйста 🙏",
+  noCardPending:
+    "⚠️ Автоматическое уведомление: в этом ходе не осталось ни одного предложения, поэтому карточки и кнопки подтверждения нет. Если нужно было записать в расписание — напишите ещё раз.",
+  batchConflict: "⚠️ {label}: не создано, конфликт по времени.",
+
+  // Confirmation card
+  planHeader: "📋 Вот что я собираюсь сделать ({count}). Пока НИЧЕГО не изменено.",
+  planDateFormat: "cccc d LLLL",
+  planNoDate: "Без даты",
+  planRepeats: "(повторяется)",
+  planWholeSeries: "(вся повторяющаяся серия)",
+  planUntitled: "(без названия)",
+  planVerbCreate: "Создать",
+  planVerbUpdate: "Перенести/изменить",
+  planVerbDelete: "Удалить",
+  planVerbRemind: "Напомнить",
+  planVerbTask: "Задача",
+  planVerbComplete: "Выполнить",
+  planFooter: "Нажмите ✅ Подтвердить, чтобы применить, или ❌ Отмена. До подтверждения календарь не меняется.",
+  planSuperseded: "♻️ Заменено более новым предложением.",
+  planExpired: "⌛ Это предложение устарело (старше {hours} ч). Напишите снова, и я пересчитаю.",
+  planBlocked:
+    "❗ Не могу применить: действия, помеченные ❗, уже неактуальны. Напишите снова, и я пересчитаю план по текущему календарю.",
+
+  // Result block
+  resultsHeader: "Результат:",
+  resultsSummary: "{done} применено · {skipped} пропущено · {failed} с ошибкой",
+  outcome_created: "создано",
+  outcome_updated: "обновлено",
+  outcome_deleted: "удалено",
+  outcome_skipped_duplicate: "уже существовало, не дублировал",
+  outcome_gone: "уже не существовало, ничего не делал",
+  outcome_conflict: "не создано, пересекается с другим событием",
+  outcome_failed: "ошибка",
+
+  // Plan validation
+  issueNoId: "нет id события",
+  issueGone: "этого события больше нет в вашем календаре",
+  issueTitleMismatch: 'в календаре это событие называется "{title}"',
+  issueBadTime: "дата или время неверны",
+  issueEndBeforeStart: "заканчивается раньше, чем начинается",
+  issueRepeatedInPlan: "повтор: это то же самое, что действие #{n}",
+  issueSelfOverlap: "пересекается с действием #{n} этого же плана",
+  issueAlreadyExists: "такое уже есть в календаре — пропущу",
+  issueOverlap: "пересекается с {title} ({time}){more}",
+  issueCheckFailed: "не удалось проверить по календарю ({message})",
+
+  // Duplicate cleanup
+  dupNone: "✨ В ближайшие {days} дней дубликатов не нашлось.",
+  dupFound:
+    "🧹 Нашёл {groups} повторяющееся событие(й) в ближайшие {days} дней. Предлагаю оставить по одной копии каждого.",
+  dupScanning: "Проверяю календарь...",
+
+  // Diagnostics
+  diagRunning: "Проверяю {provider}...",
+  diagOk: "✅ {llm} отвечает\nМодель: {model}\nПровайдер: {provider}\nЗадержка: {latency} мс{cost}",
+  diagCost: "\nСтоимость проверки: ${cost}",
+  diagFail: "❌ {llm} не отвечает\nМодель: {model}\n{error}",
+  diagRouting: "Маршрут: {routing}",
+  diagStrongOff: "Усиление: не настроено (всё решает базовая модель)",
+  diagStrongOk: "Усиление: {model} ✅ ({latency} мс) — включается, только если базовая не справилась",
+  diagStrongFail: "Усиление: {model} ❌ {error}",
+
+  reminder: "🔔 Напоминание: {message}",
+  reminderUrgentAttempt:
+    "🚨 Срочное напоминание ({time}): {message}\n\nНажмите «Понял», иначе в {time} позвоню.",
+  reminderCalled:
+    "📞 Уже {time}, а подтверждения нет — звоню вам через Telegram: {message}",
+  reminderNotCalled:
+    "🚨 Уже {time}, а подтверждения нет (звонок не настроен): {message}",
+  callPrefix: "Напоминание: {message}",
+  callVoice: "ru-RU-Standard-A",
+
+  briefingHeader: "☀️ Добрый день — {date}",
+  briefingDateFormat: "cccc d LLLL",
+  briefingToday: "📅 Сегодня:",
+  briefingNothing: "  Ничего не запланировано.",
+  briefingTasks: "✅ Незавершённые задачи:",
+  briefingReminders: "🔔 Напоминания на сегодня:",
+
+  oauthMissingCode: "Отсутствует параметр code",
+  oauthSuccess: "✅ Google Календарь и Tasks подключены. Можно вернуться в Telegram.",
+  oauthError: "Ошибка подключения Google: {message}",
+  oauthBadState:
+    "Эта ссылка Google устарела или была запущена не этим сервером. Нажмите «Подключить Google» ещё раз.",
+  oauthDenied: "Google не дал доступ ({error}). Если отменили — можно попробовать снова.",
+  setupLinked: "✅ Готово, {name}: этот аккаунт привязан к Reorganizo. Вернитесь на сайт, чтобы продолжить.",
+  setupLinkExpired: "Срок действия ссылки привязки истёк. Сгенерируйте новую на сайте.",
+  setupTelegramInvalid: "Telegram отклонил токен. Скопируйте его заново из @BotFather.",
+  setupTelegramNoToken: "Сначала сохраните токен бота.",
+  setupTelegramBusy:
+    "Сообщения этого бота читает другая программа (не запущена ли вторая копия Reorganizo?).",
+  setupGoogleNotConnected: "Google пока не подключён.",
+  setupLlmNoKey: "Сначала сохраните API-ключ {provider}.",
+
+  syncRunning: "Синхронизирую задачи с Google...",
+  syncDone:
+    "✅ Синхронизация завершена: списков {lists}, задач прочитано {pulled}, новых +{created}, в архив {archived}. В очереди: {pending}.",
+  syncFail:
+    "❌ Google не ответил: {error}\nВаши локальные изменения сохранены и уйдут, когда связь восстановится.",
+
+  // Stage 4
+  btnTaskDone: "✅ Выполнено",
+  btnTaskSnooze: "⏰ +15 мин",
+  btnTaskMove: "📅 Перенести",
+  btnTaskInfo: "ℹ️ Подробнее",
+  ntaskDone: "✅ Выполнено.",
+  ntaskDoneNext: "✅ Выполнено. Следующий раз: {date}",
+  ntaskMoved: "📅 Перенесено на {date}.",
+  ntaskMoveFail: "❌ {message}",
+  ntaskSnoozed: "⏰ Напомню в {time}.",
+  ntaskInfo:
+    "ℹ️ {title}\n{due}{priority}{reminder}{rule}{history}",
+  infoNoDue: "Без даты",
+  infoDue: "Дата: {date}\n",
+  infoPriority: "Приоритет: {level}\n",
+  infoReminder: "Напоминание: {time}\n",
+  infoRule: "Повторение: {rule} ({state})\n",
+  infoRuleActive: "активно",
+  infoRuleEnded: "завершено",
+  infoHistory: "Создано экземпляров: {count}",
+  noTimeMark: " (без времени)",
+  overdueLine: "⏰ Просрочено: {title} (было {date})",
+  syncErrorNotify:
+    "⚠️ Не удалось отправить в Google {count} изменений ({sample}). Повторю автоматически.",
+
+  eveningHeader: "🌙 Итоги на завтра — {date}",
+  eveningTomorrow: "📅 Завтра:",
+  eveningNothing: "  Ничего не запланировано.",
+  eveningTasks: "✅ Открытые (завтра и без даты):",
+
+  weeklyHeader: "📊 Неделя {from} — {to}",
+  weeklyDone: "Выполнено задач: {count}",
+  weeklyHours: "Часов в событиях: {hours}",
+
+  briefingNoTime: "🫥 Без даты (сделать, когда будет время):",
+  prioLow: "Низкий",
+  prioMedium: "Средний",
+  prioHigh: "Высокий",
+
+  diagUsage: "ИИ за сегодня: {calls} запрос(ов), {errors} ошиб(ок), {tokens} токенов.",
+
+  // Stage 6: меню, экраны задач и действия без ИИ
+  menuTitle: "Что делаем? Выберите раздел:",
+  menuToday: "📋 Сегодня",
+  menuWeek: "📅 Неделя",
+  menuCats: "📁 Категории",
+  menuAdd: "➕ Добавить",
+  menuRepeat: "🔁 Повторяющиеся",
+  menuOverdue: "⚠️ Просроченные",
+  menuAi: "🤖 ИИ-помощник",
+  menuStats: "📊 Статистика",
+  menuSettings: "⚙️ Настройки",
+  menuHint: "В любой момент можно просто написать текстом — обычные сообщения работают как раньше.",
+  cmdMenu: "Главное меню",
+  cmdPlan: "План на день",
+  cmdSync: "Синхронизировать задачи с Google",
+  cmdDiag: "Диагностика ИИ-помощника",
+  cmdDup: "Найти дубликаты событий",
+  cmdWeb: "Веб-панель",
+  todayHeader: "📋 Сегодня — {date}",
+  todayEmpty: "На сегодня ничего не запланировано 🎉",
+  weekHeader: "📅 Неделя {from} — {to}",
+  weekEmpty: "Неделя пуста.",
+  catsHeader: "📁 Категории задач:",
+  catsEmpty: "Категории пока не назначены.",
+  catsUnnamed: "Категория #{id}",
+  catsNote: "Названия и слияния категорий предлагает ИИ, применяется вручную с подтверждением.",
+  repeatHeader: "🔁 Повторяющиеся задачи:",
+  repeatEmpty: "Повторяющихся задач нет.",
+  overdueHeader: "⚠️ Просроченные:",
+  overdueEmpty: "Просроченных нет 👍",
+  addHint:
+    "Напишите, что добавить, например: «купить хлеб завтра», «занятие по математике во вторник 10:00», «напомни позвонить маме в пятницу в 19». Я подготовлю предложение, и вы подтвердите кнопкой.",
+  aiHintOn: "🤖 Помощник активен: {provider}, модель {model}.\n{usage}\nНапишите, что нужно, своими словами.",
+  aiHintOff: "🤖 ИИ-помощник выключен в настройках. Кнопки и напоминания продолжают работать.",
+  statsHeader: "📊 Статистика:",
+  statsTasks: "✅ Задачи: {active} активных, {overdue} просрочено, {done7} выполнено за 7 дней.",
+  statsReminders: "🔔 Активных напоминаний: {count}.",
+  settingsHeader: "⚙️ Текущие настройки:",
+  settingsLang: "Язык: {lang}",
+  settingsProvider: "ИИ: {provider} ({model})",
+  settingsWeb: "Веб-панель: {url}",
+  taskBtnDelete: "🗑 Удалить",
+  taskBtnPriority: "🏷 Приоритет",
+  taskBtnOpen: "ℹ️ Подробнее",
+  taskDeleteConfirm: "Удалить «{title}»? История сохранится.",
+  taskDeleted: "🗑 Удалено (история сохранена).",
+  taskDoneAlready: "Уже выполнено.",
+  taskGone: "Задачи больше не существует.",
+  taskPrioritySet: "🏷 Приоритет: {level}.",
+  taskDue: "Срок: {date} {time}",
+  taskNoTime: "(без времени)",
+  taskCategory: "Категория: {name}",
+  taskDuration: "Длительность: {min} мин",
+  taskNotes: "Заметки: {notes}",
+};
+
+const tables: Record<"es" | "en" | "ru", Record<MessageKey, string>> = { es, en, ru };
 
 /** Current UI language, read fresh so a settings change applies on next call. */
-export function locale(): "es" | "en" {
-  // «ru» переключает промпт агента (prompt.ts); строки инфраструктуры пока
-  // испанские — полный русский Telegram-UX приходит на этапе 6.
-  return config.LANGUAGE === "ru" ? "es" : config.LANGUAGE;
+export function locale(): "es" | "en" | "ru" {
+  return config.LANGUAGE;
 }
 
 /** Translates a key, replacing {placeholders} with the given params. */

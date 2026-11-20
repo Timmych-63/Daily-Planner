@@ -18,6 +18,7 @@ import {
   usageSummary,
 } from "../agent/llm.js";
 import { buildDayPlan, gatherFacts } from "../agent/dayPlanner.js";
+import { menuKeyboard, registerMenuHandlers } from "./menu.js";
 import { sortPlan } from "../agent/plan.js";
 import { claimLink, START_PAYLOAD } from "../setup/telegramLink.js";
 import type { PendingRequest } from "../agent/tools/index.js";
@@ -169,8 +170,13 @@ bot.use(async (ctx, next) => {
 
 // Single-user: every other chat is ignored (the ID is logged so that
 // TELEGRAM_ALLOWED_USER_ID can be filled in the first time).
+/** §20: поддельный callback от постороннего ID должен отбрасываться до любого обработчика. */
+export function isForeignUserId(id: number | undefined): boolean {
+  return id !== config.TELEGRAM_ALLOWED_USER_ID;
+}
+
 bot.use(async (ctx, next) => {
-  if (ctx.from?.id !== config.TELEGRAM_ALLOWED_USER_ID) {
+  if (isForeignUserId(ctx.from?.id)) {
     console.log(
       `Ignored message from user ID ${ctx.from?.id} (@${ctx.from?.username ?? "no username"})`,
     );
@@ -185,6 +191,8 @@ bot.command("start", async (ctx) => {
     return;
   }
   await ctx.reply(t("startReady"));
+  // Этап 6: главное меню открывается сразу после приветствия.
+  await ctx.reply(t("menuTitle") + "\n\n" + t("menuHint"), { reply_markup: menuKeyboard() });
 });
 
 bot.command("web", async (ctx) => {
@@ -461,6 +469,11 @@ bot.callbackQuery(/^ntask:info:(\d+)$/, async (ctx) => {
     }),
   );
 });
+
+// Этап 6: меню и экраны задач — действия без обращения к модели.
+// Регистрируется ПОСЛЕ гвард-мидлвари выше: посторонний ID отбрасывается
+// до любого обработчика меню.
+registerMenuHandlers(bot);
 
 bot.catch((err) => {
   console.error("Bot error:", err.error);
