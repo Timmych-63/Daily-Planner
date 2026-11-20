@@ -62,7 +62,10 @@ export const settingsSchema = z.object({
   GOOGLE_CLIENT_SECRET: z.string().min(5),
   PUBLIC_URL: z.string().url().transform(stripTrailingSlashes).default("http://localhost:8080"),
   PORT: z.coerce.number().int().min(1).max(65535).default(8080),
-  WEB_PASSWORD: z.string().min(4),
+  // 8+ since stage 2 (H-2): a 4-char password is brute-forceable online even
+  // with the login rate limiter. Existing short DB values keep working (loose
+  // schema below) until the user saves a new one.
+  WEB_PASSWORD: z.string().min(8, "Use at least 8 characters"),
   WEB_SESSION_SECRET: z.string().min(16),
   TIMEZONE: z.string().refine(isTimeZone, "Unknown time zone").default("America/Santiago"),
   // Telegram username (@user) used for CallMeBot phone calls on unacknowledged

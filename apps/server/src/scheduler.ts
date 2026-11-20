@@ -1,7 +1,8 @@
-import { and, isNull, lte } from "drizzle-orm";
+import { and, isNull, lte, sql } from "drizzle-orm";
 import { eq } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { db, schema } from "./db/index.js";
+import { getState, setState } from "./db/state.js";
 import { config } from "./config.js";
 import { locale, t } from "./i18n.js";
 import { sendReminderAttempt, sendToUser } from "./bot/bot.js";
@@ -9,7 +10,21 @@ import { isGoogleConnected } from "./google/auth.js";
 import { listEvents } from "./google/calendar.js";
 import { listTasks } from "./google/tasks.js";
 
-let lastBriefingDate: string | null = null;
+// M-4: finished confirmation cards and chat history pile up forever — trim
+// both daily. `datetime()` normalizes mixed ISO formats (Z vs offsets) to UTC.
+const RETENTION_DAYS = 30;
+let lastCleanupDate: string | null = null;
+
+function cleanupOldRows(): void {
+  const today = DateTime.now().setZone(config.TIMEZONE).toISODate();
+  if (!today || lastCleanupDate === today) return;
+  lastCleanupDate = today;
+  const cutoff = `-${RETENTION_DAYS} days`;
+  db.run(sql`DELETE FROM pending_actions
+    WHERE status != 'pending' AND datetime(created_at) < datetime('now', ${cutoff})`);
+  db.run(sql`DELETE FROM chat_history
+    WHERE datetime(created_at) < datetime('now', ${cutoff})`);
+}
 
 // Urgent reminders: a single heads-up 5 min before the target time; if it is not
 // acknowledged, a phone call exactly at that time (an earlier warning is
@@ -99,14 +114,16 @@ async function maybeSendBriefing() {
   if (!config.BRIEFING_TIME || !isGoogleConnected()) return;
   const now = DateTime.now().setZone(config.TIMEZONE);
   const today = now.toISODate()!;
-  if (lastBriefingDate === today) return;
+  // M-5: the date lives in the DB — a restart inside (or after) the morning
+  // window never sends the briefing twice.
+  if (getState("last_briefing_date") === today) return;
   // 10 min window: a 60s tick never misses it, and a restart mid-afternoon does
   // not send the briefing outside its slot.
   const [h, m] = config.BRIEFING_TIME.split(":").map(Number);
   const target = (h ?? 0) * 60 + (m ?? 0);
   const cur = now.hour * 60 + now.minute;
   if (cur < target || cur >= target + 10) return;
-  lastBriefingDate = today;
+  setState("last_briefing_date", today);
 
   const dayStart = now.startOf("day");
   const dayEnd = now.endOf("day");
@@ -150,7 +167,9 @@ async function maybeSendBriefing() {
 }
 
 export function startScheduler() {
+  cleanupOldRows();
   setInterval(() => {
+    cleanupOldRows();
     fireDueReminders().catch((err) => console.error("Reminder error:", err));
     maybeSendBriefing().catch((err) => console.error("Briefing error:", err));
   }, 60_000);

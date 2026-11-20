@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import type { Context } from "hono";
 import { timingSafeEqual } from "node:crypto";
 import { desc, isNotNull, isNull } from "drizzle-orm";
 import { DateTime } from "luxon";
@@ -11,8 +12,19 @@ import { isBotRunning } from "../bot/bot.js";
 import { getEvent, listEvents } from "../google/calendar.js";
 import { listTasks } from "../google/tasks.js";
 import { requireSession, setSessionCookie } from "./auth.js";
+import { LoginRateLimiter } from "./rateLimit.js";
 
 export const apiRoutes = new Hono();
+
+// H-2: online brute force needs a wall — 5 failures per minute per IP, then an
+// exponentially growing lockout. In-memory is fine: the panel is single-user.
+const loginLimiter = new LoginRateLimiter();
+
+function clientIp(c: Context): string {
+  // compose.yaml binds the port to loopback; the documented deployment puts an
+  // HTTPS reverse proxy in front, which sets X-Forwarded-For.
+  return c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+}
 
 function safeEquals(a: string, b: string): boolean {
   const ab = Buffer.from(a);
@@ -23,6 +35,11 @@ function safeEquals(a: string, b: string): boolean {
 apiRoutes.post("/login", async (c) => {
   // With no password yet there is nothing to log into: the SPA must run setup.
   if (!isPasswordConfigured()) return c.json({ setupRequired: true }, 409);
+  const ip = clientIp(c);
+  const waitSeconds = loginLimiter.check(ip);
+  if (waitSeconds > 0) {
+    return c.json({ error: "Too many attempts, try later", retryAfterSeconds: waitSeconds }, 429);
+  }
   const body = (await c.req.json().catch(() => ({}))) as { password?: string };
   const password = typeof body.password === "string" ? body.password : "";
   const stored = config.WEB_PASSWORD; // scrypt hash (new) or legacy plaintext
@@ -32,8 +49,16 @@ apiRoutes.post("/login", async (c) => {
       : safeEquals(password, stored)
     : false;
   if (!ok) {
-    return c.json({ error: "Wrong password" }, 401);
+    const blockedForSeconds = loginLimiter.fail(ip);
+    return c.json(
+      {
+        error: "Wrong password",
+        ...(blockedForSeconds ? { retryAfterSeconds: blockedForSeconds } : {}),
+      },
+      401,
+    );
   }
+  loginLimiter.success(ip);
   // C-1 smooth migration: the first successful login re-hashes a plaintext
   // password stored in the DB. Env-provided passwords stay in the env.
   if (!isPasswordHash(stored) && sourceOf("WEB_PASSWORD") === "db") {
