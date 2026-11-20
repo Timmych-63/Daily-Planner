@@ -11,6 +11,9 @@ import { isGoogleConnected } from "../google/auth.js";
 import { isBotRunning } from "../bot/bot.js";
 import { getEvent, listEvents } from "../google/calendar.js";
 import { listLocalTasks } from "../tasks/model.js";
+import { analyticsSnapshot } from "../logic/analytics.js";
+import { describeRepeat, type RepeatKind, type RepeatParams } from "../logic/repeat.js";
+import { eq } from "drizzle-orm";
 import { syncIfStale, syncStatus } from "../google/tasksSync.js";
 import { requireSession, setSessionCookie } from "./auth.js";
 import { LoginRateLimiter } from "./rateLimit.js";
@@ -120,11 +123,47 @@ apiRoutes.get("/api/tasks", (c) => {
       hasTime: row.hasTime === 1,
       reminderAt: row.reminderAt ?? undefined,
       source: row.source,
+      // Этап 7: категории для группировки в панели.
+      categoryIds: JSON.parse(row.categoryIds || "[]") as number[],
     })),
   );
 });
 
 apiRoutes.get("/api/sync/status", (c) => c.json(syncStatus()));
+
+// Этап 7 (§16): аналитика одним срезом — SQL-факты, реальные времена.
+apiRoutes.get("/api/analytics", (c) => {
+  const days = Number(c.req.query("days") ?? 14);
+  return c.json(analyticsSnapshot(Number.isFinite(days) ? days : 14));
+});
+
+// Этап 7: активные правила повторений для панели (текст правила — на языке бота).
+apiRoutes.get("/api/repeats", (c) => {
+  const rules = db
+    .select()
+    .from(schema.repeatRules)
+    .where(eq(schema.repeatRules.active, 1))
+    .all();
+  return c.json(
+    rules
+      .map((rule) => ({
+        id: rule.id,
+        ruleText: describeRepeat(
+          rule.kind as RepeatKind,
+          JSON.parse(rule.params || "{}") as RepeatParams,
+          config.LANGUAGE,
+        ),
+        tasks: db
+          .select()
+          .from(schema.tasks)
+          .where(eq(schema.tasks.repeatRuleId, rule.id))
+          .all()
+          .filter((x) => !x.deletedAt)
+          .map((x) => ({ id: x.id, title: x.title, dueDate: x.dueDate, hasTime: x.hasTime === 1 })),
+      }))
+      .filter((group) => group.tasks.length > 0),
+  );
+});
 
 apiRoutes.get("/api/notes", (c) =>
   c.json(db.select().from(schema.notes).orderBy(desc(schema.notes.updatedAt)).all()),

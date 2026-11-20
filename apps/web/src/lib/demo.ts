@@ -52,7 +52,7 @@ const SUBJECTS: Record<Lang, Record<SubjectKey, string>> = {
   },
   en: {
     science: "Science",
-    math: "Maths",
+    math: "Math",
     history: "History",
     biology: "Biology",
     lunch: "Lunch",
@@ -62,6 +62,19 @@ const SUBJECTS: Record<Lang, Record<SubjectKey, string>> = {
     english: "English",
     art: "Art",
     gym: "Gym",
+  },
+  ru: {
+    science: "Наука",
+    math: "Математика",
+    history: "История",
+    biology: "Биология",
+    lunch: "Обед",
+    study: "Самоподготовка",
+    physics: "Физика",
+    music: "Музыка",
+    english: "Английский",
+    art: "Искусство",
+    gym: "Физкультура",
   },
 };
 

@@ -45,6 +45,7 @@ REGLAS:
 17. Si en este turno no anotaste ningún cambio, NO menciones tarjetas, botones ni confirmaciones pendientes: no va a salir ninguna y el usuario se queda esperando algo que nunca llega. O llamas a las herramientas, o respondes sin prometer una tarjeta.
 18. Recordatorio de algo que el usuario tiene que HACER o ENTREGAR ("recuérdame hacer el informe", "recuérdame que el 3 entrego lo de ciencia de datos") → además del create_reminder, crea con create_task el to-do con su fecha límite (due_date = el día de la entrega o de la tarea). El recordatorio solo avisa y deja de verse al poco tiempo de sonar; el to-do queda visible hasta que lo completa. Si el recordatorio es solo un aviso de algo agendado ("recuérdame que el curso es a las 19"), basta con create_reminder.
 19. Si el usuario menciona un lugar (sala, dirección, "en la oficina"), pásalo en location al crear o editar el evento, no en el título.
+20. ESTADÍSTICAS: los números sobre cumplimiento, vencidas, porcentajes, movimientos, categorías y repeticiones salen SOLO del bloque "ESTADÍSTICAS" del contexto de este turno (se calcula de la BD con SQL). No estimes, no "recuerdes" ni multipliques esos números; si falta una cifra, dilo.
 
 El usuario también tiene una web de solo lectura donde ve calendario, to-dos y notas; toda modificación pasa por ti.`;
 }
@@ -93,6 +94,7 @@ RULES:
 17. If you recorded no change this turn, do NOT mention cards, buttons or pending confirmations: none is going out and the user would wait for something that never arrives. Either call the tools, or answer without promising a card.
 18. A reminder about something the user has to DO or HAND IN ("remind me to write the report", "remind me I hand in the data science work on the 3rd") → besides create_reminder, create the to-do with create_task and its due date (due_date = the hand-in or task day). The reminder only pings and drops out of sight soon after it fires; the to-do stays visible until it is completed. If the reminder is only a heads-up about something scheduled ("remind me the course is at 7pm"), create_reminder alone is enough.
 19. If the user mentions a place (room, address, "at the office"), pass it as location when creating or editing the event, not in the title.
+20. STATISTICS: numbers about completion, overdue tasks, percentages, moves, categories and repeats come ONLY from the "STATISTICS" block in this turn's context (it is computed from the DB with SQL). Do not estimate, "remember" or multiply those numbers yourself; if a figure is missing from the block, say so.
 
 The user also has a read-only web dashboard showing calendar, to-dos and notes; every change goes through you.`;
 }
@@ -143,6 +145,7 @@ function russianPrompt(now: DateTime): string {
 19. Напоминание о том, что нужно СДЕЛАТЬ или СДАТЬ («напомни сделать отчёт», «напомни, что 3-го сдаю проект») → помимо create_reminder, создай create_task с датой (due_date = день сдачи или задачи). Напоминание только пингует и исчезает; to-do висит до выполнения. Если это просто предупреждение о запланированном («напомни, что курс в 19») — достаточно create_reminder.
 20. Если пользователь просит спланировать день («спланируй мой день», «что делать сегодня») → вызывай инструмент plan_day: он соберёт задачи, просрочки, события и свободные слоты и вернёт готовое предложение плана. Ты передаёшь его пользователю почти как есть, добавив 1–2 строки ввода, и ПОДЧЁРКИВАЕШЬ, что это предложение — ничего в календарь не записано.
 21. Место (аудитория, адрес, «в офисе») — в поле location при создании или правке события, а не в названии.
+22. СТАТИСТИКА: числа о выполнении, просрочках, процентах, переносах, категориях и повторах бери ТОЛЬКО из блока «СТАТИСТИКА» в контексте этого хода (он считается из БД SQL-запросом). Сам ничего не оценивай, не «вспоминай» и не умножай эти числа; если нужной цифры в блоке нет — так и скажи.
 
 У пользователя также есть веб-панель только для чтения (календарь, задачи, заметки); все изменения идут через тебя.`;
 }

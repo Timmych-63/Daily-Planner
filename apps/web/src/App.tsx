@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  AlertTriangle,
   Calendar,
   ChartNoAxesColumn,
+  Folder,
   Languages,
   ListChecks,
   Moon,
+  Repeat,
   Send,
   Settings,
   StickyNote,
@@ -14,14 +17,20 @@ import {
 import { fetchJson, login, UnauthorizedError, type ApiStatus } from "./lib/api";
 import { fetchSetupStatus, type SetupStatus } from "./lib/settings";
 import { themeVars, tabStyle, type Theme } from "./lib/theme";
-import { useI18n, type TKey } from "./lib/i18n";
+import { useI18n, nextLang, type TKey } from "./lib/i18n";
 import CalendarView from "./views/CalendarView";
 import TodosView from "./views/TodosView";
 import NotesView from "./views/NotesView";
 import StatsView from "./views/StatsView";
 import SettingsView from "./views/SettingsView";
+import CategoriesView from "./views/CategoriesView";
+import OverdueView from "./views/OverdueView";
+import RepeatsView from "./views/RepeatsView";
+import AnalyticsView from "./views/AnalyticsView";
 
-type Tab = "cal" | "todos" | "notes" | "stats";
+// Этап 7: разделы панели — «Сегодня/Неделя» внутри календаря, «Все» = задачи,
+// плюс новые read-only разделы из ТЗ §14/§16.
+type Tab = "cal" | "todos" | "cats" | "overdue" | "repeats" | "notes" | "stats" | "analytics";
 
 function greetingKey(): TKey {
   const h = new Date().getHours();
@@ -184,12 +193,15 @@ export default function App() {
   };
 
   const themeLabel = theme === "dark" ? t("hdr.toLight") : t("hdr.toDark");
+  // Цикл es → en → ru → es; подпись подсказывает следующий язык.
+  const langNext = nextLang(lang);
+  const langLabel = t(`hdr.lang.${langNext}` as TKey);
   const langBtn = (
     <button
       className="rg-icbtn"
-      onClick={() => setLang(lang === "es" ? "en" : "es")}
-      title={t("hdr.lang")}
-      aria-label={t("hdr.lang")}
+      onClick={() => setLang(langNext)}
+      title={langLabel}
+      aria-label={langLabel}
       style={{ ...iconBtn, appearance: "none", cursor: "pointer" }}
     >
       <Languages className="rg-ic" strokeWidth={2} />
@@ -369,6 +381,18 @@ export default function App() {
             <ListChecks style={{ width: 15, height: 15 }} strokeWidth={2} />
             {t("tab.todos")}
           </button>
+          <button onClick={() => goTab("cats")} style={tabStyle(!showSettings && tab === "cats")}>
+            <Folder style={{ width: 15, height: 15 }} strokeWidth={2} />
+            {t("tab.cats")}
+          </button>
+          <button onClick={() => goTab("overdue")} style={tabStyle(!showSettings && tab === "overdue")}>
+            <AlertTriangle style={{ width: 15, height: 15 }} strokeWidth={2} />
+            {t("tab.overdue")}
+          </button>
+          <button onClick={() => goTab("repeats")} style={tabStyle(!showSettings && tab === "repeats")}>
+            <Repeat style={{ width: 15, height: 15 }} strokeWidth={2} />
+            {t("tab.repeats")}
+          </button>
           <button onClick={() => goTab("notes")} style={tabStyle(!showSettings && tab === "notes")}>
             <StickyNote style={{ width: 15, height: 15 }} strokeWidth={2} />
             {t("tab.notes")}
@@ -376,6 +400,10 @@ export default function App() {
           <button onClick={() => goTab("stats")} style={tabStyle(!showSettings && tab === "stats")}>
             <ChartNoAxesColumn style={{ width: 15, height: 15 }} strokeWidth={2} />
             {t("tab.stats")}
+          </button>
+          <button onClick={() => goTab("analytics")} style={tabStyle(!showSettings && tab === "analytics")}>
+            <ChartNoAxesColumn style={{ width: 15, height: 15 }} strokeWidth={2} />
+            {t("tab.analytics")}
           </button>
         </div>
       </nav>
@@ -387,8 +415,12 @@ export default function App() {
           <>
             {tab === "cal" && <CalendarView theme={theme} timezone={status.data?.timezone} />}
             {tab === "todos" && <TodosView />}
+            {tab === "cats" && <CategoriesView />}
+            {tab === "overdue" && <OverdueView />}
+            {tab === "repeats" && <RepeatsView />}
             {tab === "notes" && <NotesView />}
             {tab === "stats" && <StatsView theme={theme} />}
+            {tab === "analytics" && <AnalyticsView />}
           </>
         )}
       </main>

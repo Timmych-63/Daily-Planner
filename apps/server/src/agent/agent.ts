@@ -2,6 +2,7 @@ import { desc, eq, inArray } from "drizzle-orm";
 import { db, schema } from "../db/index.js";
 import { t } from "../i18n.js";
 import { systemPrompt } from "./prompt.js";
+import { analyticsFactsText } from "../logic/analytics.js";
 import { baseModel, callModel, LlmError, strongModel, type ChatMessage } from "./llm.js";
 import {
   describeAction,
@@ -222,6 +223,10 @@ export async function runAgent(userMessage: string): Promise<AgentResult> {
     ...loadHistory(),
     userMsg,
   ];
+  // Этап 7 (п.2): аналитические вопросы отвечаются ТОЛЬКО из подготовленных
+  // SQL-фактов — блок добавляется к каждому ходу и не попадает в историю
+  // (сохраняются только сообщения с tool_calls и финальный ответ).
+  messages.push({ role: "system", content: analyticsFactsText(14) });
 
   saveMessage(userMsg);
   let corrected = false;

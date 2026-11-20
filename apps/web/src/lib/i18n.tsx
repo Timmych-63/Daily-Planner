@@ -1,26 +1,36 @@
-// Tiny hand-rolled i18n (es/en). No library: a typed dictionary plus a context.
+// Tiny hand-rolled i18n (es/en/ru). No library: a typed dictionary plus a context.
 // The chosen language is persisted in localStorage under `rg-lang`.
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
-export type Lang = "es" | "en";
+export type Lang = "es" | "en" | "ru";
 
 export const LANG_KEY = "rg-lang";
 
-/** Stored choice, falling back to the browser language (es* -> es, anything else -> en). */
+const LANGS: Lang[] = ["es", "en", "ru"];
+
+/** Stored choice, falling back to the browser language (es* -> es, ru* -> ru, anything else -> en). */
 export function readLang(): Lang {
   try {
     const stored = localStorage.getItem(LANG_KEY);
-    if (stored === "es" || stored === "en") return stored;
+    if (stored && (LANGS as string[]).includes(stored)) return stored as Lang;
   } catch {
     /* localStorage can be unavailable in private modes */
   }
   const nav = typeof navigator !== "undefined" ? navigator.language : "";
-  return nav?.toLowerCase().startsWith("es") ? "es" : "en";
+  if (nav?.toLowerCase().startsWith("es")) return "es";
+  if (nav?.toLowerCase().startsWith("ru")) return "ru";
+  return "en";
 }
 
 /** BCP-47 tag used for Intl formatting. */
 export function intlLocale(lang: Lang): string {
-  return lang === "es" ? "es-CL" : "en-US";
+  return lang === "es" ? "es-CL" : lang === "ru" ? "ru-RU" : "en-US";
+}
+
+/** The next language in the header switcher cycle (es → en → ru → es). */
+export function nextLang(lang: Lang): Lang {
+  const i = LANGS.indexOf(lang);
+  return LANGS[(i + 1) % LANGS.length] ?? "en";
 }
 
 const es = {
@@ -226,6 +236,47 @@ const es = {
   "field.BRIEFING_TIME.hint": "Resumen diario por Telegram. Vacío lo desactiva.",
   "field.LANGUAGE.label": "Idioma",
   "field.LANGUAGE.hint": "Idioma del bot y de esta web.",
+
+  // Stage 7: analytics, categories, overdue, repeats, sync, shared states
+  "tab.cats": "Categorías",
+  "tab.overdue": "Vencidas",
+  "tab.repeats": "Repetidos",
+  "tab.analytics": "Analítica",
+  "hdr.lang.es": "Cambiar a español",
+  "hdr.lang.ru": "Cambiar a ruso",
+  "set.lang.ru": "Ruso",
+  "an.window": "Ventana de {n} días",
+  "an.updated": "Actualizado: {time}",
+  "an.doneByDay": "Completadas por día",
+  "an.overdueTitle": "Vencidas ahora",
+  "an.completionRate": "% de cumplimiento",
+  "an.completionDetail": "{done} de {total} con fecha en la ventana",
+  "an.moveShare": "Frecuencia de movimientos",
+  "an.moveDetail": "{moved} movidos de {resolved} · {skipped} omitidos",
+  "an.regularity": "Regularidad",
+  "an.regularityDetail": "{active} de {days} días con tareas hechas",
+  "an.noData": "Sin datos aún",
+  "an.loadError": "No se pudo cargar la analítica.",
+  "an.repeatHistory": "Historial de repeticiones",
+  "an.repeatEmpty": "Aún no hay instancias de reglas.",
+  "an.categories": "Carga por categorías",
+  "an.catsEmpty": "Categorías sin asignar todavía.",
+  "an.catN": "Categoría #{n}",
+  "an.sync": "Sincronización",
+  "an.sync.connected": "Google conectado",
+  "an.sync.off": "Google sin conectar",
+  "an.sync.queue": "Cambios en cola: {n} · con errores: {err}",
+  "an.sync.next": "Próximo intento: {time}",
+  "ov.empty": "Nada vencido 👍",
+  "ov.count": "{n} vencidas",
+  "ov.wasDue": "Venció el {date} · hace {days} d",
+  "rp.empty": "No hay tareas repetidas.",
+  "rp.instance": "Próxima: {date}",
+  "cats.empty": "Todavía no hay categorías asignadas.",
+  "cats.taskCount": "{n} activas",
+  "cats.overdue": "{n} vencidas",
+  "state.retry": "Reintentar",
+  "state.empty": "Nada por acá todavía",
 };
 
 export type TKey = keyof typeof es;
@@ -433,9 +484,300 @@ const en: Record<TKey, string> = {
   "field.BRIEFING_TIME.hint": "Daily summary over Telegram. Empty disables it.",
   "field.LANGUAGE.label": "Language",
   "field.LANGUAGE.hint": "Language for the bot and for this site.",
+
+  // Stage 7: analytics, categories, overdue, repeats, sync, shared states
+  "tab.cats": "Categories",
+  "tab.overdue": "Overdue",
+  "tab.repeats": "Repeats",
+  "tab.analytics": "Analytics",
+  "hdr.lang.es": "Switch to Spanish",
+  "hdr.lang.ru": "Switch to Russian",
+  "set.lang.ru": "Russian",
+  "an.window": "{n}-day window",
+  "an.updated": "Updated: {time}",
+  "an.doneByDay": "Completed per day",
+  "an.overdueTitle": "Overdue now",
+  "an.completionRate": "Completion rate",
+  "an.completionDetail": "{done} of {total} due in the window",
+  "an.moveShare": "Move frequency",
+  "an.moveDetail": "{moved} moved of {resolved} · {skipped} skipped",
+  "an.regularity": "Regularity",
+  "an.regularityDetail": "{active} of {days} days with completions",
+  "an.noData": "No data yet",
+  "an.loadError": "Could not load analytics.",
+  "an.repeatHistory": "Repeat history",
+  "an.repeatEmpty": "No rule instances yet.",
+  "an.categories": "Load by category",
+  "an.catsEmpty": "No categories assigned yet.",
+  "an.catN": "Category #{n}",
+  "an.sync": "Sync",
+  "an.sync.connected": "Google connected",
+  "an.sync.off": "Google not connected",
+  "an.sync.queue": "Queued changes: {n} · with errors: {err}",
+  "an.sync.next": "Next attempt: {time}",
+  "ov.empty": "Nothing overdue 👍",
+  "ov.count": "{n} overdue",
+  "ov.wasDue": "Was due {date} · {days}d ago",
+  "rp.empty": "No repeating tasks.",
+  "rp.instance": "Next: {date}",
+  "cats.empty": "No categories assigned yet.",
+  "cats.taskCount": "{n} active",
+  "cats.overdue": "{n} overdue",
+  "state.retry": "Retry",
+  "state.empty": "Nothing here yet",
 };
 
-const DICTS: Record<Lang, Record<TKey, string>> = { es, en };
+/**
+ * Русская таблица (этап 7): полный словарь панели. Record<TKey, string> не
+ * даёт собраться сборке, если в ru забыт хотя бы один ключ es.
+ */
+const ru: Record<TKey, string> = {
+  "greeting.morning": "Добрый день",
+  "greeting.afternoon": "Добрый день",
+  "greeting.night": "Добрый вечер",
+
+  "login.subtitle": "Панель только для чтения",
+  "login.password": "Пароль",
+  "login.submit": "Войти",
+  "login.error": "Неверный пароль",
+
+  "tab.cal": "Календарь",
+  "tab.todos": "Задачи",
+  "tab.notes": "Заметки",
+  "tab.stats": "Неделя",
+
+  "hdr.telegramOn": "Telegram подключён",
+  "hdr.telegramOff": "Telegram не подключён",
+  "hdr.toLight": "Переключить на светлую тему",
+  "hdr.toDark": "Переключить на тёмную тему",
+  "hdr.lang": "Переключить на английский",
+  "hdr.settings": "Настройки",
+  "hdr.settingsClose": "Закрыть настройки",
+
+  "common.loading": "Загрузка…",
+  "common.hours": "ч",
+
+  "cal.now": "Сейчас",
+  "cal.free": "Свободное время",
+  "cal.remaining": "осталось {n} мин",
+  "cal.next": "Далее",
+  "cal.nothingElse": "На сегодня больше ничего.",
+  "cal.inMin": "через {n} мин",
+  "cal.inHours": "через {n} ч",
+  "cal.filter.all": "Все",
+  "cal.filter.once": "Только разовые",
+  "cal.filter.weekly": "Только повторяющиеся",
+  "cal.btn.today": "Сегодня",
+  "cal.btn.month": "Месяц",
+  "cal.btn.week": "Неделя",
+  "cal.btn.day": "День",
+  "cal.btn.list": "Список",
+  "cal.recurring": "Повторяется каждую неделю",
+  "cal.once": "Разовое событие",
+  "cal.everyWeek": "каждую неделю",
+
+  "todos.filter.all": "Все",
+  "todos.filter.high": "Высокий приоритет",
+  "todos.filter.week": "На этой неделе",
+  "todos.empty": "Здесь ничего не висит 🎉",
+  "todos.reminders": "Запланированные напоминания",
+  "todos.remindersSent": "Отправленные напоминания (за 7 дней)",
+  "todos.done": "Выполненные",
+  "todos.noDue": "без даты",
+  "prio.high": "Высокий",
+  "prio.medium": "Средний",
+  "prio.low": "Низкий",
+
+  "notes.empty": 'Заметок пока нет. Скажите боту «сохрани заметку…» — и она появится здесь.',
+
+  "stats.prevWeek": "Прошлая неделя",
+  "stats.nextWeek": "Следующая неделя",
+  "stats.thisWeek": "Эта неделя",
+  "stats.scheduledHours": "Часов в расписании",
+  "stats.inTheWeek": "за неделю",
+  "stats.todosDone": "Выполнено задач",
+  "stats.ofTotal": "{done} из {total}",
+  "stats.distinct": "Разных активностей",
+  "stats.withTime": "с назначенным временем",
+  "stats.hoursByActivity": "Часы по активностям",
+  "stats.noEvents": "На этой неделе событий нет.",
+
+  "set.title": "Настройки",
+  "set.group.telegram": "Telegram",
+  "set.group.model": "Модель",
+  "set.group.google": "Google",
+  "set.group.server": "Сервер",
+  "set.group.web": "Доступ к панели",
+  "set.group.preferences": "Предпочтения",
+  "set.badge.ok": "Настроено",
+  "set.badge.missing": "Не настроено: {n}",
+  "set.badge.envOnly": "Только из окружения",
+  "set.save": "Сохранить изменения",
+  "set.saving": "Сохраняю…",
+  "set.saved": "Сохранено",
+  "set.discard": "Отменить",
+  "set.clean": "Нет несохранённых изменений",
+  "set.dirty.one": "1 изменение не сохранено",
+  "set.dirty.many": "Не сохранено изменений: {n}",
+  "set.reveal": "Показать",
+  "set.hide": "Скрыть",
+  "set.envOnly": "Задано окружением · только чтение",
+  "set.secretKept": "Сохранено, оканчивается на {hint}",
+  "set.secretEmpty": "Не задано",
+  "set.restartRequired": "Есть изменения, требующие перезапуска службы.",
+  "set.apply": "Применить и перезапустить",
+  "set.restarting": "Перезапускаю…",
+  "set.restartingHint": "Служба вернётся через несколько секунд, страница перезагрузится сама.",
+  "set.restartFailed": "Служба не ответила. Перезагрузите страницу через минуту.",
+  "set.loadError": "Не удалось загрузить настройки.",
+  "set.saveError": "Не удалось сохранить изменения.",
+  "set.demoReadOnly": "Демо — только чтение",
+  "set.help": "Где это взять",
+  "set.helpClose": "Закрыть справку",
+  "set.advanced": "Расширенные",
+  "set.lang.es": "Испанский",
+  "set.lang.en": "Английский",
+
+  "setup.title": "Добро пожаловать в Reorganizo",
+  "setup.intro":
+    "Четыре коротких шага. Между ними можно свободно переходить, всё меняется позже в Настройках.",
+  "setup.checklist": "Осталось заполнить",
+  "setup.allSet": "Всё заполнено. Сохраните, чтобы начать.",
+  "setup.passwordRequired": "Чтобы закончить, задайте пароль панели.",
+  "setup.finish": "Завершить",
+  "setup.step.telegram": "Telegram",
+  "setup.step.llm": "ИИ",
+  "setup.step.google": "Google",
+  "setup.step.access": "Доступ",
+  "setup.telegram.title": "Подключите своего бота Telegram",
+  "setup.llm.title": "Подключите искусственный интеллект",
+  "setup.google.title": "Подключите Google Календарь и Tasks",
+  "setup.access.title": "Доступ и предпочтения",
+  "setup.progressHint": "Изменения сохраняются при проверке или переходе дальше. Необязательное — в Расширенных.",
+  "setup.test": "Проверить",
+  "setup.testing": "Проверяю…",
+  "setup.saving": "Сохраняю…",
+  "setup.applying": "Применяю…",
+  "setup.next": "Далее",
+  "setup.back": "Назад",
+  "setup.copy": "Копировать",
+  "setup.testRequestFailed": "Проверку завершить не удалось. Проверьте соединение и попробуйте снова.",
+  "setup.telegram.connected": "Подключено к @{username}.",
+  "setup.telegram.link": "Привязать мой аккаунт",
+  "setup.telegram.open": "Открыть Telegram",
+  "setup.telegram.waiting": "Жду, пока вы откроете бота и нажмёте Start…",
+  "setup.telegram.linked": "Привязано: {name}",
+  "setup.telegram.expired": "Срок ссылки истёк. Сгенерируйте новую и попробуйте снова.",
+  "setup.llm.connected": "Модель {model} отвечает · {ms} мс.",
+  "setup.google.redirect": "Разрешённый URI перенаправления",
+  "setup.google.urlPending": "Определённый публичный URL ещё не сохранён.",
+  "setup.google.updateRedirect": "Обновить URI",
+  "setup.google.connect": "Подключить Google",
+  "setup.google.connected": "Google подключён.",
+  "setup.google.credentialsMissing": "Сохраните Client ID и Client secret до подключения Google.",
+  "setup.google.oauthSuccess": "Google успешно подключён.",
+  "setup.google.oauthError": "Google не подключился. Проверьте учётные данные и callback.",
+  "setup.google.calendarOk": "Календарь ✓",
+  "setup.google.tasksOk": "Tasks ✓",
+
+  "field.TELEGRAM_BOT_TOKEN.label": "Токен бота",
+  "field.TELEGRAM_BOT_TOKEN.hint": "Тот, что выдаёт @BotFather при создании бота.",
+  "field.TELEGRAM_ALLOWED_USER_ID.label": "Ваш user ID",
+  "field.TELEGRAM_ALLOWED_USER_ID.hint": "Единственный разрешённый ID. Бот игнорирует любые другие аккаунты.",
+  "field.CALLMEBOT_USER.label": "Пользователь для звонков",
+  "field.CALLMEBOT_USER.hint": "Срочные звонки в ваш Telegram. Пусто — звонки выключены.",
+  "field.LLM_PROVIDER.label": "Провайдер",
+  "field.LLM_PROVIDER.hint": "К какому API обращается ассистент. Показываются поля только выбранного провайдера.",
+  "field.OPENAI_API_KEY.label": "API-ключ",
+  "field.OPENAI_API_KEY.hint": "Ключ вашего аккаунта OpenAI (platform.openai.com).",
+  "field.OPENAI_MODEL.label": "Модель",
+  "field.OPENAI_MODEL.hint": "Модель, которая разбирает ваши сообщения. gpt-6-luna — самая быстрая и дешёвая.",
+  "field.OPENAI_MODEL_STRONG.label": "Усиливающая модель",
+  "field.OPENAI_MODEL_STRONG.hint":
+    "Необязательно. Более сильная модель, включается сама, только когда базовая ошибается в ходе. Пусто — никогда.",
+  "field.OPENAI_REASONING_EFFORT.label": "Рассуждение",
+  "field.OPENAI_REASONING_EFFORT.hint":
+    "Сколько думает базовая модель перед ответом. none — быстрее и дешевле всего; gpt-6.1-sol и gpt-6-astra требуют low или выше.",
+  "field.OPENROUTER_API_KEY.label": "API-ключ",
+  "field.OPENROUTER_API_KEY.hint": "Ключ вашего аккаунта OpenRouter.",
+  "field.OPENROUTER_MODEL.label": "Модель",
+  "field.OPENROUTER_MODEL.hint": "Идентификатор модели, которая разбирает ваши сообщения.",
+  "field.OPENROUTER_MODEL_STRONG.label": "Усиливающая модель",
+  "field.OPENROUTER_MODEL_STRONG.hint":
+    "Необязательно. Более сильная модель, включается сама, только когда базовая ошибается в ходе. Пусто — никогда.",
+  "field.OPENROUTER_QUALITY_FLOOR.label": "Порог качества",
+  "field.OPENROUTER_QUALITY_FLOOR.hint":
+    "Минимальная квантизация провайдера. 8bit исключает 4-битные эндпоинты — самые дешёвые и худшие в работе с инструментами.",
+  "field.OPENROUTER_MAX_PRICE.label": "Максимальная цена",
+  "field.OPENROUTER_MAX_PRICE.hint":
+    "Потолок базовой модели в долларах за миллион токенов, в виде «вход,выход» (например 0.2,0.6). На усиливающую не действует. Пусто — без потолка.",
+  "field.OPENROUTER_PROVIDER_ORDER.label": "Порядок провайдеров",
+  "field.OPENROUTER_PROVIDER_ORDER.hint": "Предпочитаемые провайдеры, по порядку, через запятую.",
+  "field.OPENROUTER_SORT.label": "Критерий переключения",
+  "field.OPENROUTER_SORT.hint":
+    "auto = OpenRouter сам балансирует цену и доступность. Фиксированный порядок выключает балансировку.",
+  "field.GOOGLE_CLIENT_ID.label": "Client ID",
+  "field.GOOGLE_CLIENT_ID.hint": "Учётные данные OAuth проекта в Google Cloud.",
+  "field.GOOGLE_CLIENT_SECRET.label": "Client secret",
+  "field.GOOGLE_CLIENT_SECRET.hint": "Полностью повторно не показывается — только последние символы.",
+  "field.PUBLIC_URL.label": "Публичный URL",
+  "field.PUBLIC_URL.hint": "База для callback OAuth и ссылок, которые отправляет бот.",
+  "field.PORT.label": "HTTP-порт",
+  "field.PORT.hint": "Порт, который открывает контейнер.",
+  "field.DATABASE_PATH.label": "Путь к базе",
+  "field.DATABASE_PATH.hint": "Должен указывать на постоянный том контейнера.",
+  "field.WEB_PASSWORD.label": "Пароль",
+  "field.WEB_PASSWORD.hint": "Тот, что запрашивает эта панель при входе.",
+  "field.TIMEZONE.label": "Часовой пояс",
+  "field.TIMEZONE.hint": "Разбирает «завтра», «во вторник» и продиктованные часы.",
+  "field.BRIEFING_TIME.label": "Время брифинга",
+  "field.BRIEFING_TIME.hint": "Ежедневная сводка в Telegram. Пусто — выключено.",
+  "field.LANGUAGE.label": "Язык",
+  "field.LANGUAGE.hint": "Язык бота и этой панели.",
+
+  // Этап 7: аналитика, категории, просроченные, повторы, синхронизация, состояния
+  "tab.cats": "Категории",
+  "tab.overdue": "Просроченные",
+  "tab.repeats": "Повторяющиеся",
+  "tab.analytics": "Аналитика",
+  "hdr.lang.es": "Переключить на испанский",
+  "hdr.lang.ru": "Переключить на русский",
+  "set.lang.ru": "Русский",
+  "an.window": "Окно {n} дней",
+  "an.updated": "Обновлено: {time}",
+  "an.doneByDay": "Выполнено по дням",
+  "an.overdueTitle": "Просрочено сейчас",
+  "an.completionRate": "Выполнение",
+  "an.completionDetail": "{done} из {total} со сроком в окне",
+  "an.moveShare": "Частота переносов",
+  "an.moveDetail": "{moved} перенесено из {resolved} · {skipped} пропущено",
+  "an.regularity": "Регулярность",
+  "an.regularityDetail": "{active} из {days} дней с выполненными задачами",
+  "an.noData": "Данных пока нет",
+  "an.loadError": "Не удалось загрузить аналитику.",
+  "an.repeatHistory": "История повторений",
+  "an.repeatEmpty": "Экземпляров правил пока нет.",
+  "an.categories": "Нагрузка по категориям",
+  "an.catsEmpty": "Категории пока не назначены.",
+  "an.catN": "Категория #{n}",
+  "an.sync": "Синхронизация",
+  "an.sync.connected": "Google подключён",
+  "an.sync.off": "Google не подключён",
+  "an.sync.queue": "Изменений в очереди: {n} · с ошибками: {err}",
+  "an.sync.next": "Следующая попытка: {time}",
+  "ov.empty": "Просроченных нет 👍",
+  "ov.count": "Просрочено: {n}",
+  "ov.wasDue": "Срок был {date} · {days} дн. назад",
+  "rp.empty": "Повторяющихся задач нет.",
+  "rp.instance": "Следующий раз: {date}",
+  "cats.empty": "Категории пока не назначены.",
+  "cats.taskCount": "{n} активных",
+  "cats.overdue": "{n} просрочено",
+  "state.retry": "Повторить",
+  "state.empty": "Здесь пока пусто",
+};
+
+const DICTS: Record<Lang, Record<TKey, string>> = { es, en, ru };
 
 type Vars = Record<string, string | number>;
 

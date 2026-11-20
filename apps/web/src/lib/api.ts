@@ -14,6 +14,12 @@ export interface ApiTask {
   notes?: string;
   due?: string;
   completed: boolean;
+  // Extras served since stage 3/7; unknown to older code, safe to add.
+  priority?: number;
+  hasTime?: boolean;
+  reminderAt?: string;
+  source?: string;
+  categoryIds?: number[];
 }
 
 export interface ApiNote {

@@ -74,6 +74,56 @@ a:hover { filter: brightness(1.15); }
 .rg-set-row input::placeholder { color: var(--faint); }
 .rg-set-row select option { background: var(--panel); color: var(--fg); }
 
+/* Stage 7: lucian-ported states (--ux-surface→--panel, --ux-muted→--muted,
+   --ux-faint→--faint) and analytics bits */
+@keyframes rg-skel { 0% { opacity: .45; } 50% { opacity: .9; } 100% { opacity: .45; } }
+.rg-skeleton {
+  border-radius: 8px;
+  background: var(--chip);
+  animation: rg-skel 1.4s ease-in-out infinite;
+}
+.rg-state-retry {
+  appearance: none;
+  border: none;
+  background: var(--chip);
+  color: var(--btn-fg);
+  font: inherit;
+  font-size: 13.5px;
+  padding: 9px 18px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background .2s ease;
+}
+.rg-state-retry:hover { background: var(--chip-strong); }
+.rg-an-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 120px;
+  min-width: 0;
+}
+.rg-an-bar {
+  flex: 1 1 0;
+  min-width: 3px;
+  border-radius: 4px 4px 0 0;
+  background: var(--accent);
+  opacity: .8;
+  transition: height .3s ease;
+}
+.rg-an-bar:hover { opacity: 1; }
+.rg-an-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 14px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+  min-width: 0;
+}
+.rg-an-row:last-child { border-bottom: none; }
+.rg-an-row span { min-width: 0; overflow-wrap: anywhere; }
+
 /* Mobile (from the updated Web A design) */
 @media (max-width: 760px) {
   .rg-header { padding: 26px 16px 0 !important; gap: 14px !important; }
@@ -101,4 +151,6 @@ a:hover { filter: brightness(1.15); }
   .fc .fc-col-header-cell-cushion { padding: 9px 2px; font-size: 11.5px; }
   .fc .fc-daygrid-day-number { padding: 5px; }
   .rg-ev { padding: 5px 8px; }
+  .rg-an-bars { height: 90px; }
+  .rg-an-row { flex-wrap: wrap; gap: 4px 12px; }
 }
