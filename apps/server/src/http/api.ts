@@ -3,7 +3,9 @@ import { timingSafeEqual } from "node:crypto";
 import { desc, isNotNull, isNull } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { db, schema } from "../db/index.js";
-import { config, isPasswordConfigured } from "../config.js";
+import { config, isPasswordConfigured, reloadConfig, sourceOf } from "../config.js";
+import { hashPassword, isPasswordHash, verifyPassword } from "../crypto/secrets.js";
+import { writeMany } from "../settings/store.js";
 import { isGoogleConnected } from "../google/auth.js";
 import { isBotRunning } from "../bot/bot.js";
 import { getEvent, listEvents } from "../google/calendar.js";
@@ -22,8 +24,21 @@ apiRoutes.post("/login", async (c) => {
   // With no password yet there is nothing to log into: the SPA must run setup.
   if (!isPasswordConfigured()) return c.json({ setupRequired: true }, 409);
   const body = (await c.req.json().catch(() => ({}))) as { password?: string };
-  if (!body.password || !safeEquals(body.password, config.WEB_PASSWORD)) {
+  const password = typeof body.password === "string" ? body.password : "";
+  const stored = config.WEB_PASSWORD; // scrypt hash (new) or legacy plaintext
+  const ok = password
+    ? isPasswordHash(stored)
+      ? verifyPassword(password, stored)
+      : safeEquals(password, stored)
+    : false;
+  if (!ok) {
     return c.json({ error: "Wrong password" }, 401);
+  }
+  // C-1 smooth migration: the first successful login re-hashes a plaintext
+  // password stored in the DB. Env-provided passwords stay in the env.
+  if (!isPasswordHash(stored) && sourceOf("WEB_PASSWORD") === "db") {
+    writeMany({ WEB_PASSWORD: hashPassword(password) });
+    reloadConfig();
   }
   setSessionCookie(c);
   return c.json({ ok: true });

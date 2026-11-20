@@ -22,6 +22,7 @@ import {
   type SettingKey,
 } from "../settings/schema.js";
 import { writeMany } from "../settings/store.js";
+import { getState, setState } from "../db/state.js";
 import { isBotRunning } from "../bot/bot.js";
 import { hasSession, requireSession, setSessionCookie } from "./auth.js";
 
@@ -139,6 +140,12 @@ settingsRoutes.put("/api/settings", async (c) => {
 
   const passwordWasSet = isPasswordConfigured();
   writeMany(patch);
+  // A changed password revokes every previously issued session cookie (M-3):
+  // each cookie carries the session version it was minted under.
+  if (patch.WEB_PASSWORD) {
+    const current = Number(getState("web_session_version") ?? "0");
+    setState("web_session_version", String(Number.isFinite(current) ? current + 1 : 1));
+  }
   reloadConfig();
 
   // Saving the first password closes the setup trust window. Log the author of

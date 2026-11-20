@@ -66,3 +66,11 @@ export const settings = sqliteTable("settings", {
   value: text("value").notNull(),
   updatedAt: text("updated_at").notNull(),
 });
+
+// Internal bookkeeping that must survive restarts (last briefing date, session
+// version). Managed by the app: never shown in the UI, never part of setup.
+export const appState = sqliteTable("app_state", {
+  key: text("key").primaryKey(),
+  value: text("value").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});

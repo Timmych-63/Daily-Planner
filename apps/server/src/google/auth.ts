@@ -3,6 +3,12 @@ import { google } from "googleapis";
 import { eq } from "drizzle-orm";
 import { db, schema } from "../db/index.js";
 import { config } from "../config.js";
+import {
+  decryptSecret,
+  encryptSecret,
+  isEncryptedValue,
+  tokenEncryptionKey,
+} from "../crypto/secrets.js";
 
 const SCOPES = [
   "https://www.googleapis.com/auth/calendar",
@@ -63,13 +69,42 @@ export async function handleOAuthCallback(code: string): Promise<void> {
     );
   }
   const now = new Date().toISOString();
+  // C-1: the refresh token unlocks the whole Google account — encrypt it at
+  // rest whenever a key is configured. Without TOKEN_ENCRYPTION_KEY the legacy
+  // plaintext storage remains (the startup migration warns about it).
+  const key = tokenEncryptionKey();
+  const stored = key ? encryptSecret(tokens.refresh_token, key) : tokens.refresh_token;
   db.insert(schema.googleTokens)
-    .values({ id: 1, refreshToken: tokens.refresh_token, updatedAt: now })
+    .values({ id: 1, refreshToken: stored, updatedAt: now })
     .onConflictDoUpdate({
       target: schema.googleTokens.id,
-      set: { refreshToken: tokens.refresh_token, updatedAt: now },
+      set: { refreshToken: stored, updatedAt: now },
     })
     .run();
+}
+
+/**
+ * One-time migration: wraps a plaintext refresh token into the encrypted
+ * format. Called at startup from index.ts; no-op when nothing is stored or the
+ * token is already encrypted.
+ */
+export function migrateGoogleTokensEncryption(): void {
+  const row = db.select().from(schema.googleTokens).where(eq(schema.googleTokens.id, 1)).get();
+  if (!row || isEncryptedValue(row.refreshToken)) return;
+  const key = tokenEncryptionKey();
+  if (!key) {
+    console.warn(
+      "TOKEN_ENCRYPTION_KEY не задан — Google refresh-токен хранится открытым текстом. " +
+        "Добавьте в окружение значение из `openssl rand -hex 32` и перезапустите: " +
+        "токен будет зашифрован автоматически.",
+    );
+    return;
+  }
+  db.update(schema.googleTokens)
+    .set({ refreshToken: encryptSecret(row.refreshToken, key) })
+    .where(eq(schema.googleTokens.id, 1))
+    .run();
+  console.log("Google refresh-токен зашифрован (AES-256-GCM).");
 }
 
 export function isGoogleConnected(): boolean {
@@ -89,8 +124,20 @@ export function getAuthedClient() {
   if (!row) {
     throw new Error("Google no está conectado todavía. Usá /start en el bot.");
   }
+  let refreshToken = row.refreshToken;
+  if (isEncryptedValue(refreshToken)) {
+    const key = tokenEncryptionKey();
+    const plain = key ? decryptSecret(refreshToken, key) : null;
+    if (!plain) {
+      throw new Error(
+        "Google-токен зашифрован, но TOKEN_ENCRYPTION_KEY отсутствует или не подходит. " +
+          "Восстановите прежнее значение переменной окружения или перепривяжите Google через /start в боте.",
+      );
+    }
+    refreshToken = plain;
+  }
   const client = newClient();
-  client.setCredentials({ refresh_token: row.refreshToken });
+  client.setCredentials({ refresh_token: refreshToken });
   return client;
 }
 

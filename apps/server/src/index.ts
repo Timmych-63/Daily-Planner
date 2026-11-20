@@ -13,8 +13,13 @@ import { onApplyRestart, settingsRoutes } from "./http/settings.js";
 import { setupRoutes } from "./http/setup.js";
 import { bot, setBotRunning } from "./bot/bot.js";
 import { startScheduler } from "./scheduler.js";
+import { migrateGoogleTokensEncryption } from "./google/auth.js";
 
 const app = new Hono();
+
+// C-1: wrap a plaintext Google refresh token into the encrypted format (runs
+// once per boot; warns when TOKEN_ENCRYPTION_KEY is not configured).
+migrateGoogleTokensEncryption();
 
 app.get("/health", (c) => c.json({ ok: true }));
 app.route("/", oauthRoutes);
