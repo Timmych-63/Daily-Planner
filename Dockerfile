@@ -30,4 +30,14 @@ ENV PORT=8080
 VOLUME /data
 EXPOSE 8080
 
+# C-2: run as the unprivileged "node" user (uid 1000). The image-side chown
+# covers named volumes; for a bind mount the HOST directory must be owned by
+# uid 1000 (compose.yaml documents this).
+RUN mkdir -p /data && chown -R node:node /data
+USER node
+
+# /health with node's built-in fetch: node:22-slim ships no curl/wget.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
+  CMD node -e "fetch('http://127.0.0.1:'+process.env.PORT+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+
 CMD ["node", "server/dist/index.js"]

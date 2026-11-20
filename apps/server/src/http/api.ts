@@ -50,13 +50,12 @@ apiRoutes.post("/login", async (c) => {
     : false;
   if (!ok) {
     const blockedForSeconds = loginLimiter.fail(ip);
-    return c.json(
-      {
-        error: "Wrong password",
-        ...(blockedForSeconds ? { retryAfterSeconds: blockedForSeconds } : {}),
-      },
-      401,
-    );
+    // The attempt that trips the lockout is told about it right away (429),
+    // not only from the next one on.
+    if (blockedForSeconds > 0) {
+      return c.json({ error: "Too many attempts, try later", retryAfterSeconds: blockedForSeconds }, 429);
+    }
+    return c.json({ error: "Wrong password" }, 401);
   }
   loginLimiter.success(ip);
   // C-1 smooth migration: the first successful login re-hashes a plaintext

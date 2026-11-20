@@ -10,8 +10,12 @@ import {
   tokenEncryptionKey,
 } from "../crypto/secrets.js";
 
+// M-1: the least that still lets the app work. The broad "calendar" scope also
+// grants ACL management, which nothing here uses. Applies on the next Google
+// re-link; existing bindings keep their old scopes until then.
 const SCOPES = [
-  "https://www.googleapis.com/auth/calendar",
+  "https://www.googleapis.com/auth/calendar.events",
+  "https://www.googleapis.com/auth/calendar.readonly",
   "https://www.googleapis.com/auth/tasks",
 ];
 

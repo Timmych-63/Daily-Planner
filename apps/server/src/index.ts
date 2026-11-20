@@ -14,8 +14,27 @@ import { setupRoutes } from "./http/setup.js";
 import { bot, setBotRunning } from "./bot/bot.js";
 import { startScheduler } from "./scheduler.js";
 import { migrateGoogleTokensEncryption } from "./google/auth.js";
+import { tokenEncryptionKey } from "./crypto/secrets.js";
 
 const app = new Hono();
+
+// L-2: STRICT_CONFIG=1 makes a production deployment fail fast instead of
+// silently booting into setup mode or running without token encryption.
+if (process.env.STRICT_CONFIG === "1") {
+  const problems: string[] = [];
+  if (missingKeys.length) {
+    problems.push(`missing or invalid settings: ${missingKeys.join(", ")}`);
+  }
+  if (!tokenEncryptionKey()) {
+    problems.push(
+      "TOKEN_ENCRYPTION_KEY is not set or is not 64 hex chars (generate: openssl rand -hex 32)",
+    );
+  }
+  if (problems.length) {
+    console.error(`STRICT_CONFIG: refusing to start:\n- ${problems.join("\n- ")}`);
+    process.exit(1);
+  }
+}
 
 // C-1: wrap a plaintext Google refresh token into the encrypted format (runs
 // once per boot; warns when TOKEN_ENCRYPTION_KEY is not configured).
