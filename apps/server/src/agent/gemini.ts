@@ -125,7 +125,15 @@ export async function singleCall(messages: ChatMessage[], tools: unknown, model:
 
   const choice = body.choices?.[0];
   const text = choice?.message?.content?.trim() ?? "";
-  const toolCalls = normalizeToolCalls(choice?.message?.tool_calls ?? []);
+  // Chat Completions кладёт имя и аргументы внутрь `function` — разворачиваем
+  // в плоскую форму normalizeToolCalls (как openai.ts делает для Responses).
+  const toolCalls = normalizeToolCalls(
+    (choice?.message?.tool_calls ?? []).map((c) => ({
+      id: c.id,
+      name: c.function?.name,
+      arguments: c.function?.arguments,
+    })),
+  );
   if (!text && !toolCalls) {
     throw new LlmError(
       `empty response: ${bodyText.slice(0, 200)}`,
