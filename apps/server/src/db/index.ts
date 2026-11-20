@@ -57,6 +57,69 @@ CREATE TABLE IF NOT EXISTS app_state (
   value TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS task_lists (
+  id TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT 'google',
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS tasks (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  google_task_id TEXT UNIQUE,
+  list_id TEXT,
+  title TEXT NOT NULL,
+  notes TEXT NOT NULL DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'needsAction',
+  due_date TEXT,
+  has_time INTEGER NOT NULL DEFAULT 0,
+  reminder_at TEXT,
+  timezone TEXT,
+  duration_min INTEGER,
+  priority INTEGER NOT NULL DEFAULT 0,
+  category_ids TEXT NOT NULL DEFAULT '[]',
+  labels TEXT NOT NULL DEFAULT '[]',
+  repeat_rule_id INTEGER,
+  deleted_at TEXT,
+  completed_at TEXT,
+  source TEXT NOT NULL DEFAULT 'google',
+  dirty INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT NOT NULL,
+  google_updated TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_tasks_due ON tasks (due_date);
+CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks (status);
+CREATE INDEX IF NOT EXISTS idx_tasks_deleted ON tasks (deleted_at);
+CREATE INDEX IF NOT EXISTS idx_tasks_list ON tasks (list_id);
+CREATE TABLE IF NOT EXISTS task_categories (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL UNIQUE,
+  color TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS task_labels (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL UNIQUE
+);
+CREATE TABLE IF NOT EXISTS sync_queue (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  op TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  local_id INTEGER,
+  google_task_id TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  next_run_at TEXT NOT NULL,
+  idempotency_key TEXT NOT NULL UNIQUE,
+  last_error TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_sync_queue_local ON sync_queue (local_id);
+CREATE INDEX IF NOT EXISTS idx_sync_queue_google ON sync_queue (google_task_id);
+CREATE TABLE IF NOT EXISTS sync_state (
+  list_id TEXT PRIMARY KEY,
+  last_sync_at TEXT,
+  updated_max TEXT,
+  last_error TEXT
+);
 `);
 
 // Columns added after the first release: idempotent ALTERs.

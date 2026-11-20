@@ -74,3 +74,90 @@ export const appState = sqliteTable("app_state", {
   value: text("value").notNull(),
   updatedAt: text("updated_at").notNull(),
 });
+
+// ── Stage 3: local task model ────────────────────────────────────────────
+// Tasks live locally first; Google Tasks is a mirror kept in sync by
+// google/tasksSync.ts. Local-only fields (priority, category, reminder time,
+// duration) are never overwritten by Google pulls, and every local change
+// goes through sync_queue so a Google outage never blocks the user.
+
+export const taskLists = sqliteTable("task_lists", {
+  id: text("id").primaryKey(), // Google list id ("@default" before the first sync)
+  title: text("title").notNull(),
+  // google | takeout | local — where the list came from
+  source: text("source").notNull().default("google"),
+  updatedAt: text("updated_at").notNull(),
+});
+
+export const tasks = sqliteTable("tasks", {
+  id: integer("id").primaryKey({ autoIncrement: true }), // local_id
+  // Google's task id. NULL = local-only (imported or not yet pushed). UNIQUE
+  // because the merge logic keys on it, never on the title.
+  googleTaskId: text("google_task_id").unique(),
+  listId: text("list_id"),
+  title: text("title").notNull(),
+  notes: text("notes").notNull().default(""),
+  // Google's own vocabulary: "needsAction" | "completed"
+  status: text("status").notNull().default("needsAction"),
+  // Local calendar date YYYY-MM-DD. For has_time=0 this is ALL the user sees.
+  dueDate: text("due_date"),
+  hasTime: integer("has_time").notNull().default(0),
+  // Local-only exact reminder time (ISO). Google never sees it.
+  reminderAt: text("reminder_at"),
+  timezone: text("timezone"),
+  durationMin: integer("duration_min"),
+  // 0 = none, 1 = low, 2 = medium, 3 = high
+  priority: integer("priority").notNull().default(0),
+  categoryIds: text("category_ids").notNull().default("[]"), // JSON array
+  labels: text("labels").notNull().default("[]"), // JSON array
+  // Filled in at stage 4 (repeat_rules); exists here so pulls never trip over it.
+  repeatRuleId: integer("repeat_rule_id"),
+  // Archival flag: deletions keep the row and its history, nothing is
+  // physically removed locally.
+  deletedAt: text("deleted_at"),
+  completedAt: text("completed_at"),
+  // google | local | takeout
+  source: text("source").notNull().default("google"),
+  // 1 = local fields changed and not yet pushed to Google
+  dirty: integer("dirty").notNull().default(0),
+  updatedAt: text("updated_at").notNull(),
+  // Google's `updated` timestamp, for diagnostics and future conflict checks.
+  googleUpdated: text("google_updated"),
+});
+
+export const taskCategories = sqliteTable("task_categories", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull().unique(),
+  color: text("color"),
+  createdAt: text("created_at").notNull(),
+});
+
+export const taskLabels = sqliteTable("task_labels", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  name: text("name").notNull().unique(),
+});
+
+// One row per local change not yet applied to Google. The idempotency key makes
+// retries safe (the same edit never lands twice); backoff lives in next_run_at.
+// local_id / google_task_id are queryable copies of what is inside payload, so
+// pending ops for a task can be found and dropped without JSON parsing.
+export const syncQueue = sqliteTable("sync_queue", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  op: text("op").notNull(), // create | update | complete | delete
+  payload: text("payload").notNull(), // JSON
+  localId: integer("local_id"),
+  googleTaskId: text("google_task_id"),
+  attempts: integer("attempts").notNull().default(0),
+  nextRunAt: text("next_run_at").notNull(),
+  idempotencyKey: text("idempotency_key").notNull().unique(),
+  lastError: text("last_error"),
+  createdAt: text("created_at").notNull(),
+});
+
+// Per-list sync bookkeeping (updatedMax / last error) for the diagnostics view.
+export const syncState = sqliteTable("sync_state", {
+  listId: text("list_id").primaryKey(),
+  lastSyncAt: text("last_sync_at"),
+  updatedMax: text("updated_max"),
+  lastError: text("last_error"),
+});
