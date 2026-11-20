@@ -17,7 +17,7 @@ function truncate(text: string): string {
   return flat.length > MAX_BODY ? `${flat.slice(0, MAX_BODY)}… (${flat.length} bytes)` : flat;
 }
 
-export class ReorganizoClient {
+export class DailyPlannerClient {
   #cookie: string | undefined;
 
   constructor(

@@ -153,7 +153,7 @@ export async function singleCall(
         Authorization: `Bearer ${config.OPENROUTER_API_KEY}`,
         "Content-Type": "application/json",
         "HTTP-Referer": config.PUBLIC_URL,
-        "X-Title": "Reorganizo",
+        "X-Title": "Daily Planner",
       },
       body: JSON.stringify({
         model,

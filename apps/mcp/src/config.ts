@@ -25,7 +25,7 @@ loadDotEnv(path.join(mcpRoot, ".env"));
 loadDotEnv(path.resolve(mcpRoot, "../..", ".env"));
 
 export interface McpConfig {
-  /** Base URL of the Reorganizo instance, no trailing slash. */
+  /** Base URL of the Daily Planner instance, no trailing slash. */
   url: string;
   /** Web password. Undefined means every authenticated tool will say so. */
   password: string | undefined;

@@ -11,9 +11,9 @@ import { config } from "./config.js";
 
 export const es = {
   startNeedsGoogle:
-    "¡Hola! Soy Reorganizo 🗓\n\nPara empezar necesito acceso a tu Google Calendar y Google Tasks. Entra aquí y acepta:\n{url}\n\nCuando termines, mándame tu horario o lo que necesites.",
+    "¡Hola! Soy Daily Planner 🗓\n\nPara empezar necesito acceso a tu Google Calendar y Google Tasks. Entra aquí y acepta:\n{url}\n\nCuando termines, mándame tu horario o lo que necesites.",
   startReady:
-    "¡Hola! Soy Reorganizo 🗓 Cuéntame qué necesitas: crear tu horario, agendar algo, un recordatorio, una nota o un to-do.",
+    "¡Hola! Soy Daily Planner 🗓 Cuéntame qué necesitas: crear tu horario, agendar algo, un recordatorio, una nota o un to-do.",
   webPanel: "Tu panel (solo lectura): {url}",
   historyReset: "Memoria de conversación borrada. Empezamos de cero 🙂",
   needsGoogle: "Primero conecta tu Google aquí: {url} — después seguimos.",
@@ -121,12 +121,12 @@ export const es = {
   oauthBadState:
     "Este enlace de Google venció o no lo inició este servidor. Volvé a tocar «Conectar Google».",
   oauthDenied: "Google no dio acceso ({error}). Si cancelaste, podés volver a intentarlo.",
-  setupLinked: "✅ Listo, {name}: esta cuenta quedó vinculada a Reorganizo. Volvé a la web para seguir.",
+  setupLinked: "✅ Listo, {name}: esta cuenta quedó vinculada a Daily Planner. Volvé a la web para seguir.",
   setupLinkExpired: "Este enlace de vinculación venció. Generá uno nuevo desde la web.",
   setupTelegramInvalid: "Telegram rechazó el token. Copialo de nuevo desde @BotFather.",
   setupTelegramNoToken: "Primero guardá el token del bot.",
   setupTelegramBusy:
-    "Otro programa está leyendo los mensajes de este bot (¿otra copia de Reorganizo corriendo?).",
+    "Otro programa está leyendo los mensajes de este bot (¿otra copia de Daily Planner corriendo?).",
   setupGoogleNotConnected: "Google todavía no está conectado.",
 
   syncRunning: "Sincronizando tareas con Google...",
@@ -237,9 +237,9 @@ export type MessageKey = keyof typeof es;
 
 export const en: Record<MessageKey, string> = {
   startNeedsGoogle:
-    "Hi! I'm Reorganizo 🗓\n\nTo get started I need access to your Google Calendar and Google Tasks. Open this and approve:\n{url}\n\nOnce you're done, send me your schedule or whatever you need.",
+    "Hi! I'm Daily Planner 🗓\n\nTo get started I need access to your Google Calendar and Google Tasks. Open this and approve:\n{url}\n\nOnce you're done, send me your schedule or whatever you need.",
   startReady:
-    "Hi! I'm Reorganizo 🗓 Tell me what you need: build your schedule, book something, a reminder, a note or a to-do.",
+    "Hi! I'm Daily Planner 🗓 Tell me what you need: build your schedule, book something, a reminder, a note or a to-do.",
   webPanel: "Your dashboard (read-only): {url}",
   historyReset: "Conversation memory wiped. Starting from scratch 🙂",
   needsGoogle: "First connect your Google here: {url} — then we can continue.",
@@ -341,12 +341,12 @@ export const en: Record<MessageKey, string> = {
   oauthBadState:
     "This Google link expired or was not started by this server. Tap “Connect Google” again.",
   oauthDenied: "Google did not grant access ({error}). If you cancelled, you can try again.",
-  setupLinked: "✅ Done, {name}: this account is now linked to Reorganizo. Go back to the web page to continue.",
+  setupLinked: "✅ Done, {name}: this account is now linked to Daily Planner. Go back to the web page to continue.",
   setupLinkExpired: "This linking link expired. Create a new one from the web page.",
   setupTelegramInvalid: "Telegram rejected the token. Copy it again from @BotFather.",
   setupTelegramNoToken: "Save the bot token first.",
   setupTelegramBusy:
-    "Another program is reading this bot's messages (another copy of Reorganizo running?).",
+    "Another program is reading this bot's messages (another copy of Daily Planner running?).",
   setupGoogleNotConnected: "Google is not connected yet.",
   setupLlmNoKey: "Save the {provider} API key first.",
 
@@ -460,9 +460,9 @@ export const en: Record<MessageKey, string> = {
  */
 export const ru: Record<MessageKey, string> = {
   startNeedsGoogle:
-    "Привет! Я Reorganizo 🗓\n\nЧтобы начать, мне нужен доступ к вашему Google Календарю и Google Tasks. Откройте эту ссылку и разрешите доступ:\n{url}\n\nКогда закончите, напишите мне своё расписание или что нужно сделать.",
+    "Привет! Я Daily Planner 🗓\n\nЧтобы начать, мне нужен доступ к вашему Google Календарю и Google Tasks. Откройте эту ссылку и разрешите доступ:\n{url}\n\nКогда закончите, напишите мне своё расписание или что нужно сделать.",
   startReady:
-    "Привет! Я Reorganizo 🗓 Скажите, что нужно: составить расписание, что-то записать, напоминание, заметку или задачу.",
+    "Привет! Я Daily Planner 🗓 Скажите, что нужно: составить расписание, что-то записать, напоминание, заметку или задачу.",
   webPanel: "Ваша панель (только чтение): {url}",
   historyReset: "Память переписки очищена. Начинаем с чистого листа 🙂",
   needsGoogle: "Сначала подключите Google здесь: {url} — и продолжим.",
@@ -570,12 +570,12 @@ export const ru: Record<MessageKey, string> = {
   oauthBadState:
     "Эта ссылка Google устарела или была запущена не этим сервером. Нажмите «Подключить Google» ещё раз.",
   oauthDenied: "Google не дал доступ ({error}). Если отменили — можно попробовать снова.",
-  setupLinked: "✅ Готово, {name}: этот аккаунт привязан к Reorganizo. Вернитесь на сайт, чтобы продолжить.",
+  setupLinked: "✅ Готово, {name}: этот аккаунт привязан к Daily Planner. Вернитесь на сайт, чтобы продолжить.",
   setupLinkExpired: "Срок действия ссылки привязки истёк. Сгенерируйте новую на сайте.",
   setupTelegramInvalid: "Telegram отклонил токен. Скопируйте его заново из @BotFather.",
   setupTelegramNoToken: "Сначала сохраните токен бота.",
   setupTelegramBusy:
-    "Сообщения этого бота читает другая программа (не запущена ли вторая копия Reorganizo?).",
+    "Сообщения этого бота читает другая программа (не запущена ли вторая копия Daily Planner?).",
   setupGoogleNotConnected: "Google пока не подключён.",
   setupLlmNoKey: "Сначала сохраните API-ключ {provider}.",
 

@@ -1,6 +1,6 @@
 # MCP server
 
-`apps/mcp` exposes a running Reorganizo instance to an MCP client (Claude Code, Claude Desktop,
+`apps/mcp` exposes a running Daily Planner instance to an MCP client (Claude Code, Claude Desktop,
 any other) so an assistant can read the instance directly instead of being told what it shows.
 
 It wraps the HTTP API the web panel already uses: it logs in with the web password, keeps the
@@ -100,11 +100,11 @@ The root `.gitignore` ignores `.env` at any depth, so the password stays out of 
 Then register the server with your client. In Claude Code:
 
 ```bash
-claude mcp add reorganizo --scope user -- node /absolute/path/to/apps/mcp/dist/index.js
+claude mcp add daily-planner --scope user -- node /absolute/path/to/apps/mcp/dist/index.js
 ```
 
 Check it with `claude mcp list`, which health-checks every server and should report
-`reorganizo — ✔ Connected`.
+`daily-planner — ✔ Connected`.
 
 Use an **absolute** path and `--scope user`. A project-scoped `.mcp.json` works too, but its
 command is resolved against the working directory, so it only starts when the client was opened

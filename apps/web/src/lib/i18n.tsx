@@ -140,7 +140,7 @@ const es = {
   "set.lang.es": "Español",
   "set.lang.en": "Inglés",
 
-  "setup.title": "Bienvenido a Reorganizo",
+  "setup.title": "Bienvenido a Daily Planner",
   "setup.intro":
     "Te guiamos por cuatro pasos cortos. Podés moverte entre ellos y cambiar todo más tarde desde Ajustes.",
   "setup.checklist": "Falta completar",
@@ -388,7 +388,7 @@ const en: Record<TKey, string> = {
   "set.lang.es": "Spanish",
   "set.lang.en": "English",
 
-  "setup.title": "Welcome to Reorganizo",
+  "setup.title": "Welcome to Daily Planner",
   "setup.intro":
     "We will guide you through four short steps. You can move between them and change everything later under Settings.",
   "setup.checklist": "Still missing",
@@ -638,7 +638,7 @@ const ru: Record<TKey, string> = {
   "set.lang.es": "Испанский",
   "set.lang.en": "Английский",
 
-  "setup.title": "Добро пожаловать в Reorganizo",
+  "setup.title": "Добро пожаловать в Daily Planner",
   "setup.intro":
     "Четыре коротких шага. Между ними можно свободно переходить, всё меняется позже в Настройках.",
   "setup.checklist": "Осталось заполнить",

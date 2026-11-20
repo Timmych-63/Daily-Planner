@@ -22,7 +22,7 @@
 
 **Интеграционные тесты (этап 8):** `apps/server/test/stage8.integration.test.ts` — 9 сквозных сценариев §20 на реальном HTTP-стеке приложения: сессии панели (401/подделка токена), OAuth (scoped-зоны, одноразовый state, перепривязка), уведомления (рестарт без дублей, анти-шторм missed), CRUD при недоступном LLM, часовой пояс и DST, бэкап→восстановление через scripts/backup.mjs + restore.mjs с integrity_check. Сценарии, которым нужен живой тестовый Google-аккаунт или Docker-стенд, собраны в [INTEGRATION_CHECKLIST.md](docs/audit/INTEGRATION_CHECKLIST.md) и проходят при развёртывании.
 
-**Дальше (этап 9):** релиз — финальное переименование, README по развёртыванию, RELEASE_NOTES.
+**Релиз:** все 9 этапов плана выполнены. Точка входа по эксплуатации — раздел «Развёртывание» выше; история изменений — [RELEASE_NOTES.md](RELEASE_NOTES.md), приёмочный чек-лист — [RELEASE_CHECKLIST.md](docs/audit/RELEASE_CHECKLIST.md).
 
 **Русский интерфейс (этап 6):** `LANGUAGE=ru` — полный словарь бота (компилятор и тест не дают собрать сборку с неполным переводом), меню на 9 inline-разделах (Сегодня / Неделя / Категории / Добавить / Повторяющиеся / Просроченные / ИИ-помощник / Статистика / Настройки), экран задачи со всеми полями и кнопками-действиями без обращения к модели — выполнить, перенести на завтра, +15 минут, приоритет по кругу, удаление с подтверждением; повторное нажатие не выполняет действие дважды (статус в БД), callback от постороннего ID отбрасывается до любого обработчика, командное меню Telegram описывается на языке интерфейса, голос срочного звонка — русский.
 
@@ -59,7 +59,9 @@ Telegram (long polling, один разрешённый пользователь
 
 TypeScript (strict) · Node.js · grammy (Telegram) · hono (HTTP) · SQLite (better-sqlite3 + drizzle-orm, WAL) · googleapis (Calendar v3 + Tasks v1 + OAuth2) · React + Vite (панель) · zod · luxon · Docker. LLM-провайдеры: OpenAI Responses API, OpenRouter; Gemini — этап 5.
 
-## Запуск
+## Развёртывание
+
+### Быстрый старт (локально, для разработки)
 
 Нужны Node.js 22+ и pnpm.
 
@@ -72,15 +74,70 @@ pnpm dev:web                     # разработка веб-панели
 pnpm build && pnpm start         # прод-сборка и запуск
 ```
 
-- Первый старт — **setup-режим**: откройте `http://localhost:8080`, мастер настройки проверит Telegram-бота, модель LLM и доступ к Google и выдаст код для привязки вашего Telegram ID.
-- Конфигурация — через переменные окружения или через мастер (попадает в SQLite; значения из БД имеют приоритет над env).
-- Для прод-развёртывания задайте `TOKEN_ENCRYPTION_KEY` (сгенерировать: `openssl rand -hex 32`) — ключ шифрования Google-токенов, хранится только в env, никогда в БД. Без него установка работает как раньше, но с предупреждением в логе.
-- **Docker:** `docker compose up -d --build`. compose.yaml публикует порт только на `127.0.0.1` — наружу панель открывается через reverse proxy с HTTPS. Контейнер работает от непривилегированного пользователя, с healthcheck и restart-политикой.
-- **Бэкапы:** `node apps/server/scripts/backup.mjs` (по cron или руками); восстановление — `node apps/server/scripts/restore.mjs <файл-бэкапа>`. Перед каждым обновлением версии и миграцией схемы — сначала бэкап.
+### Прод-запуск через Docker (рекомендуется)
+
+```bash
+cp .env.example .env             # заполните переменные (см. таблицу ниже)
+docker compose up -d --build
+```
+
+compose.yaml публикует порт только на `127.0.0.1` — наружу панель открывается через reverse proxy с HTTPS (Caddy/Nginx + сертификат). Контейнер работает от непривилегированного пользователя, с healthcheck, restart-политикой и ротацией логов. `PUBLIC_URL` должен совпадать с тем адресом, по которому панель реально открывается из браузера — от него зависят cookie, redirect URI OAuth и ссылки бота.
+
+### Шаг 1. Telegram-бот (BotFather)
+
+1. В Telegram откройте [@BotFather](https://t.me/BotFather) → `/newbot`, задайте имя и username бота.
+2. Скопируйте выданный токен в `.env` → `TELEGRAM_BOT_TOKEN`.
+3. В `.env` впишите ваш числовой Telegram ID в `TELEGRAM_ALLOWED_USER_ID` (узнать его можно у @userinfobot). Бот отвечает только этому аккаунту — чужие сообщения игнорируются на самом раннем шаге.
+4. ID привязывается автоматически: при первом сообщении боту в setup-режиме мастер покажет кнопку «Связать мой аккаунт».
+
+### Шаг 2. Модель (LLM)
+
+- **Gemini** (Google AI Studio): создайте API-ключ на [aistudio.google.com](https://aistudio.google.com/apikey) → `.env` → `LLM_PROVIDER=gemini`, `GEMINI_API_KEY=...`. Модель по умолчанию — рабочая стабильная (см. `.env.example`); провайдер реализован через OpenAI-совместимый слой, есть failover на усиливающую модель при ошибке базовой.
+- **OpenAI**: `LLM_PROVIDER=openai`, `OPENAI_API_KEY=...` (и при необходимости `OPENAI_BASE_URL` для прокси).
+- **OpenRouter**: `LLM_PROVIDER=openrouter`, `OPENROUTER_API_KEY=...`.
+
+### Шаг 3. Google (Calendar + Tasks) по шагам
+
+1. Откройте [Google Cloud Console](https://console.cloud.google.com/) → создайте проект.
+2. **APIs & Services → Library**: включите **Google Calendar API** и **Google Tasks API**.
+3. **OAuth consent screen**: External, заполните название и контакты; в **Scopes** добавьте `https://www.googleapis.com/auth/calendar.events` и `https://www.googleapis.com/auth/tasks`; в **Test users** — ваш Google-аккаунт.
+4. **Credentials → Create credentials → OAuth client ID → Web application**. В **Authorized redirect URIs** добавьте точно `{PUBLIC_URL}/oauth/callback` (например, `https://planner.example.com/oauth/callback`). Точный адрес также показывает setup-мастер.
+5. Скопируйте Client ID и Client Secret в `.env` → `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
+6. В панели: **Настройки → Google → Подключить Google**, пройдите consent-экран. Refresh-токен шифруется, если задан `TOKEN_ENCRYPTION_KEY` (`openssl rand -hex 32`).
+7. Первый запуск с реальным аккаунтом — только после проверки всей связки на тестовом Google-аккаунте.
+
+### Setup-режим и конфигурация
+
+- Первый старт — **setup-режим**: откройте `http://localhost:8080`, мастер последовательно проверит Telegram-бота, модель LLM и Google и выдаст код привязки вашего Telegram ID.
+- Конфигурация — через `.env` или прямо через мастер (значения из БД имеют приоритет над env; смена не требует рестарта).
+- Настройки уведомлений: `EVENING_TIME` — вечерний обзор, `WEEKLY_DAY` — день недельного отчёта, `QUIET_FROM`/`QUIET_TO` — тихие часы, `PRE_REMIND_MIN` — предуведомления, `BRIEFING_TIME` — утренняя сводка. Всё, кроме сводки, по умолчанию выключено — поведение базовой версии не меняется.
+- Актуальный список переменных — [.env.example](.env.example).
+
+### Бэкап и восстановление
+
+```bash
+node apps/server/scripts/backup.mjs                                   # бэкап в <папка БД>/backups
+node apps/server/scripts/backup.mjs /path/to/backups                  # явная папка
+node apps/server/scripts/restore.mjs <backup.db.gz> /path/to/restored.db --force   # восстановление
+```
+
+- Ротация: всегда хранятся 7 свежих бэкапов + первые бэкапы месяцев (до 30 месяцев). Восстановление проверяет `PRAGMA integrity_check` до перезаписи цели; перед восстановлением остановите сервис (`docker compose stop`).
+- По cron или руками; перед каждым обновлением версии и миграцией схемы — сначала бэкап.
+
+### Обновление версии
+
+```bash
+docker compose pull          # либо git pull + docker compose up -d --build
+docker compose up -d --build
+docker compose logs -f       # убедиться, что миграции прошли и healthcheck зелёный
+```
+
+Миграции схемы применяются автоматически при старте и не разрушают существующие данные. Порядок: бэкап → обновление → проверка `/health` и панели.
+
+### Дополнительно
+
 - **Импорт Google Takeout:** `pnpm --filter @reorganizo/server exec tsx scripts/import-takeout.ts <takeout.zip>` — предпросмотр; добавьте `--apply` для импорта. Дубликаты не создаются при повторных запусках.
 - Команда бота `/sync` — ручная синхронизация задач с отчётом; очередь локальных операций доезжает до Google автоматически в фоновом тике.
-- Настройки уведомлений (панель настроек): `EVENING_TIME` — вечерний обзор (по умолчанию выкл.), `WEEKLY_DAY` — день недельного отчёта (выкл.), `QUIET_FROM`/`QUIET_TO` — тихие часы (выкл.), `PRE_REMIND_MIN` — предуведомления (выкл.), `BRIEFING_TIME` — утренняя сводка. Всё, кроме сводки, по умолчанию выключено — поведение базовой версии не меняется.
-- Первый запуск с реальным Google-аккаунтом — только после проверки всей связки на тестовом аккаунте.
 
 ## Структура репозитория
 
@@ -102,6 +159,8 @@ pnpm build && pnpm start         # прод-сборка и запуск
 | [ARCHITECTURE.md](docs/audit/ARCHITECTURE.md) | Карта архитектуры, таблица компонентов, точки расширения |
 | [SECURITY_AUDIT.md](docs/audit/SECURITY_AUDIT.md) | Security-аудит: исходящие запросы, потоки данных, находки с приоритетами (C/H/M/L) |
 | [INTEGRATION_CHECKLIST.md](docs/audit/INTEGRATION_CHECKLIST.md) | Интеграционный чек-лист этапа 8: сквозные сценарии §20 — автотесты и живые шаги с тестовым Google-аккаунтом |
+| [RELEASE_CHECKLIST.md](docs/audit/RELEASE_CHECKLIST.md) | Чек-лист готовности релиза (этап 9): функциональность, безопасность, инфраструктура, качество |
+| [RELEASE_NOTES.md](RELEASE_NOTES.md) | Что изменилось относительно базового коммита `33fc0bc`, по этапам 2–9 |
 | [IMPLEMENTATION_PLAN.md](docs/audit/IMPLEMENTATION_PLAN.md) | План этапов 2–9 с критериями готовности каждого этапа |
 
 ## План работ
@@ -116,7 +175,7 @@ pnpm build && pnpm start         # прод-сборка и запуск
 | 6 | Полный русский Telegram-UX: меню, экраны задач, действия без LLM | ✅ готово — ветка `daily-planner/stage-6` |
 | 7 | Аналитика на SQL и русская веб-панель | ✅ готово — ветка `daily-planner/stage-7` |
 | 8 | Интеграционное тестирование | ✅ готово — ветка `daily-planner/stage-8` (9 автотестов + [чек-лист живых шагов](docs/audit/INTEGRATION_CHECKLIST.md)) |
-| 9 | Релиз: финальное переименование, README по развёртыванию, RELEASE_NOTES | — |
+| 9 | Релиз: финальное переименование, README по развёртыванию, RELEASE_NOTES | ✅ готово — ветка `daily-planner/stage-9` ([RELEASE_NOTES.md](RELEASE_NOTES.md), [RELEASE_CHECKLIST.md](docs/audit/RELEASE_CHECKLIST.md)) |
 
 ## Как ведётся разработка
 
@@ -126,7 +185,7 @@ pnpm build && pnpm start         # прод-сборка и запуск
 
 ## О названии
 
-Проект называется **Daily Planner**. Кодовая база унаследована от открытого проекта Reorganizo (см. «Происхождение»), поэтому внутренние имена пакетов (`@reorganizo/*`), имя файла базы данных и часть унаследованных текстов интерфейса пока сохраняются. Полное переименование без потери данных перенесено на этап 9 (релиз), чтобы не смешивать его с миграциями данных этапов 3–4.
+Проект называется **Daily Planner**. Кодовая база унаследована от открытого проекта Reorganizo (см. «Происхождение»). Пользовательские тексты, заголовки и имена сервисов переименованы на этапе 9 (релиз); внутренние идентификаторы — cookie-сессия `reorganizo_session`, путь БД по умолчанию `./data/reorganizo.db`, пакеты `@reorganizo/*` — сознательно сохранены ради совместимости существующих установок и данных (см. RELEASE_NOTES.md «Переименование»).
 
 ## Происхождение и лицензия
 
