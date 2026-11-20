@@ -134,6 +134,45 @@ const es = {
     "✅ Sync listo: {lists} listas, {pulled} tareas leídas, +{created} nuevas, {archived} archivadas. Cola pendiente: {pending}.",
   syncFail:
     "❌ Google no respondió: {error}\nTus cambios locales están guardados y se enviarán cuando vuelva la conexión.",
+
+  // Stage 4: task notification buttons and reliable notifications
+  btnTaskDone: "✅ Hecho",
+  btnTaskSnooze: "⏰ +15 min",
+  btnTaskMove: "📅 Mover",
+  btnTaskInfo: "ℹ️ Detalles",
+  ntaskDone: "✅ Hecho.",
+  ntaskDoneNext: "✅ Hecho. Siguiente: {date}",
+  ntaskMoved: "📅 Movido al {date}.",
+  ntaskMoveFail: "❌ {message}",
+  ntaskSnoozed: "⏰ Te recuerdo a las {time}.",
+  ntaskInfo:
+    "ℹ️ {title}\n{due}{priority}{reminder}{rule}{history}",
+  infoNoDue: "Sin fecha",
+  infoDue: "Fecha: {date}\n",
+  infoPriority: "Prioridad: {level}\n",
+  infoReminder: "Recordatorio: {time}\n",
+  infoRule: "Repetición: {rule} ({state})\n",
+  infoRuleActive: "activa",
+  infoRuleEnded: "terminada",
+  infoHistory: "Instancias generadas: {count}",
+  noTimeMark: " (sin fecha)",
+  overdueLine: "⏰ Vencida: {title} (era el {date})",
+  syncErrorNotify:
+    "⚠️ No pude enviar {count} cambios a Google ({sample}). Lo reintento automáticamente.",
+
+  eveningHeader: "🌙 Resumen de mañana — {date}",
+  eveningTomorrow: "📅 Mañana:",
+  eveningNothing: "  Nada agendado.",
+  eveningTasks: "✅ Pendientes (mañana y sin fecha):",
+
+  weeklyHeader: "📊 Semana {from} — {to}",
+  weeklyDone: "Tareas completadas: {count}",
+  weeklyHours: "Horas en eventos: {hours}",
+
+  briefingNoTime: "🫥 Sin fecha (para hacer cuando pueda):",
+  prioLow: "Baja",
+  prioMedium: "Media",
+  prioHigh: "Alta",
   setupLlmNoKey: "Primero guardá la API key de {provider}.",
 } as const;
 
@@ -259,6 +298,45 @@ const en: Record<MessageKey, string> = {
     "✅ Sync done: {lists} lists, {pulled} tasks read, +{created} new, {archived} archived. Queue pending: {pending}.",
   syncFail:
     "❌ Google did not respond: {error}\nYour local changes are saved and will be sent when the connection is back.",
+
+  // Stage 4: task notification buttons and reliable notifications
+  btnTaskDone: "✅ Done",
+  btnTaskSnooze: "⏰ +15 min",
+  btnTaskMove: "📅 Move",
+  btnTaskInfo: "ℹ️ Details",
+  ntaskDone: "✅ Done.",
+  ntaskDoneNext: "✅ Done. Next: {date}",
+  ntaskMoved: "📅 Moved to {date}.",
+  ntaskMoveFail: "❌ {message}",
+  ntaskSnoozed: "⏰ I'll remind you at {time}.",
+  ntaskInfo:
+    "ℹ️ {title}\n{due}{priority}{reminder}{rule}{history}",
+  infoNoDue: "No date",
+  infoDue: "Due: {date}\n",
+  infoPriority: "Priority: {level}\n",
+  infoReminder: "Reminder: {time}\n",
+  infoRule: "Repeat: {rule} ({state})\n",
+  infoRuleActive: "active",
+  infoRuleEnded: "ended",
+  infoHistory: "Instances generated: {count}",
+  noTimeMark: " (no date)",
+  overdueLine: "⏰ Overdue: {title} (was {date})",
+  syncErrorNotify:
+    "⚠️ Could not push {count} changes to Google ({sample}). I'll retry automatically.",
+
+  eveningHeader: "🌙 Tomorrow's summary — {date}",
+  eveningTomorrow: "📅 Tomorrow:",
+  eveningNothing: "  Nothing scheduled.",
+  eveningTasks: "✅ Open (tomorrow and dateless):",
+
+  weeklyHeader: "📊 Week {from} — {to}",
+  weeklyDone: "Tasks completed: {count}",
+  weeklyHours: "Event hours: {hours}",
+
+  briefingNoTime: "🫥 Dateless (do whenever):",
+  prioLow: "Low",
+  prioMedium: "Medium",
+  prioHigh: "High",
 };
 
 const tables: Record<"es" | "en", Record<MessageKey, string>> = { es, en };

@@ -4,13 +4,21 @@ import { db, schema } from "../../db/index.js";
 import { config } from "../../config.js";
 import * as calendar from "../../google/calendar.js";
 import {
-  archiveLocal,
   listLocalTasks,
-  localComplete,
   localCreate,
   resolveTaskRef,
   type TaskRow,
 } from "../../tasks/model.js";
+import {
+  completeTaskById,
+  createRecurringTask,
+  skipTaskById,
+} from "../../tasks/recurring.js";
+import {
+  describeRepeat,
+  type RepeatKind,
+  type RepeatParams,
+} from "../../logic/repeat.js";
 import * as tasksSync from "../../google/tasksSync.js";
 import type { PlanAction } from "../plan.js";
 
@@ -175,13 +183,30 @@ export const toolDefinitions = [
     function: {
       name: "create_task",
       description:
-        "Crea un to-do en Google Tasks. Para prioridad usá el campo notes con formato 'Prioridad: Alta|Media|Baja' en la primera línea, seguido de la descripción.",
+        "Crea un to-do en la lista local de tareas (se sincroniza con Google). Para prioridad usá el campo notes con formato 'Prioridad: Alta|Media|Baja' en la primera línea, seguido de la descripción. Para tareas recurrentes pasá repeat: en Google queda UNA sola tarea que se reutiliza en cada vencimiento, nunca se duplica.",
       parameters: {
         type: "object",
         properties: {
           title: { type: "string" },
           due_date: { type: "string", description: "Fecha límite YYYY-MM-DD (opcional)" },
           notes: { type: "string" },
+          repeat: {
+            type: "string",
+            description:
+              "Regla de repetición (opcional): daily|weekdays|weekends|by_days|every_n_days|weekly|biweekly|monthly|yearly|after_completion",
+          },
+          repeat_days: {
+            type: "string",
+            description: "Para by_days: días separados por coma, ej 'MO,WE'",
+          },
+          repeat_every: {
+            type: "number",
+            description: "Para every_n_days/after_completion: intervalo en días",
+          },
+          repeat_until: {
+            type: "string",
+            description: "YYYY-MM-DD: la serie no continúa después de esta fecha",
+          },
         },
         required: ["title"],
       },
@@ -648,11 +673,33 @@ async function runTool(
       if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) {
         return { error: "due_date debe ser YYYY-MM-DD (Google Tasks no guarda hora del día)." };
       }
-      const row = localCreate({
+      const taskInput = {
         title: String(args.title),
         notes: args.notes ? String(args.notes) : undefined,
         dueDate: due ?? null,
-      });
+      };
+      // Повторение: серия в локальных метаданных, в Google одна задача.
+      if (args.repeat) {
+        const kind = String(args.repeat) as RepeatKind;
+        const params: RepeatParams = {};
+        if (args.repeat_days) {
+          params.days = String(args.repeat_days)
+            .split(",")
+            .map((d) => d.trim().toUpperCase())
+            .filter(Boolean);
+        }
+        if (args.repeat_every !== undefined) params.n = Number(args.repeat_every);
+        if (args.repeat_until) params.untilDate = String(args.repeat_until);
+        const created = createRecurringTask({ task: taskInput, kind, params });
+        if ("error" in created) return created;
+        return {
+          ...toSummary(created.task),
+          queued: true,
+          repeat: describeRepeat(kind, params),
+          note: "Серия в локальной модели; в Google одна задача, переиспользуемая на каждом выполнении.",
+        };
+      }
+      const row = localCreate(taskInput);
       // The write landed locally and is queued for Google: report it as done.
       return { ...toSummary(row), queued: true };
     }
@@ -662,16 +709,20 @@ async function runTool(
       if (!row || row.deletedAt) {
         return { error: `No existe un to-do con id "${args.task_id}". Llamá a list_tasks.` };
       }
-      localComplete(row.id);
-      return { completed: true };
+      // Повторяющаяся задача: завершение генерирует следующий экземпляр.
+      const outcome = completeTaskById(row.id);
+      if ("error" in outcome) return outcome;
+      return { completed: true, ...(outcome.nextDue ? { next: outcome.nextDue } : {}) };
     }
 
     case "delete_task": {
       if (!ctx.confirmed) return stage(ctx, { tool: "delete_task", args });
       const row = resolveTaskRef(String(args.task_id));
       if (!row || row.deletedAt) return { gone: true };
-      archiveLocal(row.id);
-      return { deleted: true };
+      // Повторяющаяся задача: удаление экземпляра = пропуск (следующий создаётся).
+      const outcome = skipTaskById(row.id);
+      if ("error" in outcome) return outcome;
+      return { deleted: true, ...(outcome.nextDue ? { next: outcome.nextDue } : {}) };
     }
 
     case "create_note": {

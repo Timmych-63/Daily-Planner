@@ -1,10 +1,13 @@
 import { Bot, InlineKeyboard, type Context } from "grammy";
+import { eq } from "drizzle-orm";
 import { DateTime } from "luxon";
 import { config } from "../config.js";
-import { t } from "../i18n.js";
+import { t, locale } from "../i18n.js";
+import { db, schema } from "../db/index.js";
 import { isGoogleConnected } from "../google/auth.js";
 import { syncAllLists } from "../google/tasksSync.js";
 import { pendingCount } from "../tasks/queue.js";
+import { completeTaskById, describeTaskInfo, moveTaskById } from "../tasks/recurring.js";
 import { findDuplicates } from "../google/calendar.js";
 import { checkModel, providerName, routingSummary, strongModel } from "../agent/llm.js";
 import { sortPlan } from "../agent/plan.js";
@@ -341,13 +344,103 @@ bot.callbackQuery(/^ack:(\d+)$/, async (ctx) => {
   await ctx.editMessageText(`${ctx.callbackQuery.message?.text ?? ""}\n\n${t("markSeen")}`);
 });
 
+// ── Кнопки уведомлений о задачах (этап 4): с БД напрямую, без LLM ─────────
+
+bot.callbackQuery(/^ntask:done:(\d+)$/, async (ctx) => {
+  const id = Number(ctx.match[1]);
+  const res = completeTaskById(id);
+  await ctx.answerCallbackQuery({ text: t("toastAcked") });
+  const suffix =
+    "error" in res
+      ? `\n\n${t("ntaskMoveFail", { message: res.error })}`
+      : res.nextDue
+        ? `\n\n${t("ntaskDoneNext", { date: res.nextDue })}`
+        : `\n\n${t("ntaskDone")}`;
+  await ctx
+    .editMessageText(`${ctx.callbackQuery.message?.text ?? ""}${suffix}`)
+    .catch(() => {});
+});
+
+bot.callbackQuery(/^ntask:move:(\d+)$/, async (ctx) => {
+  const id = Number(ctx.match[1]);
+  const tomorrow = DateTime.now().setZone(config.TIMEZONE).plus({ days: 1 }).toISODate()!;
+  const res = moveTaskById(id, tomorrow);
+  await ctx.answerCallbackQuery({ text: t("toastExecuting") });
+  const suffix =
+    "error" in res
+      ? `\n\n${t("ntaskMoveFail", { message: res.error })}`
+      : `\n\n${t("ntaskMoved", { date: tomorrow })}`;
+  await ctx
+    .editMessageText(`${ctx.callbackQuery.message?.text ?? ""}${suffix}`)
+    .catch(() => {});
+});
+
+bot.callbackQuery(/^ntask:snooze:(\d+)$/, async (ctx) => {
+  const id = Number(ctx.match[1]);
+  const r = db.select().from(schema.reminders).where(eq(schema.reminders.id, id)).get();
+  if (!r) {
+    await ctx.answerCallbackQuery({ text: t("pendingGone") });
+    return;
+  }
+  const newFire = DateTime.fromISO(r.fireAt).setZone(config.TIMEZONE).plus({ minutes: 15 });
+  db.update(schema.reminders)
+    .set({ fireAt: newFire.toISO()!, firedAt: null, ackedAt: null, lastAttemptAt: null })
+    .where(eq(schema.reminders.id, id))
+    .run();
+  await ctx.answerCallbackQuery({ text: t("toastAcked") });
+  await ctx
+    .editMessageText(
+      `${ctx.callbackQuery.message?.text ?? ""}\n\n${t("ntaskSnoozed", { time: newFire.toFormat("HH:mm") })}`,
+    )
+    .catch(() => {});
+});
+
+bot.callbackQuery(/^ntask:info:(\d+)$/, async (ctx) => {
+  const id = Number(ctx.match[1]);
+  const info = describeTaskInfo(id, locale());
+  await ctx.answerCallbackQuery();
+  if ("error" in info) {
+    await ctx.reply(info.error);
+    return;
+  }
+  const { task, rule } = info;
+  const levels = ["—", t("prioLow"), t("prioMedium"), t("prioHigh")];
+  const dueLine = task.dueDate ? t("infoDue", { date: task.dueDate }) : `${t("infoNoDue")}\n`;
+  const prioLine = task.priority
+    ? t("infoPriority", { level: levels[task.priority] ?? "—" })
+    : "";
+  const remLine = task.reminderAt
+    ? t("infoReminder", { time: DateTime.fromISO(task.reminderAt).setZone(config.TIMEZONE).toFormat("HH:mm") })
+    : "";
+  const ruleLine = rule
+    ? t("infoRule", {
+        rule: rule.description,
+        state: rule.active ? t("infoRuleActive") : t("infoRuleEnded"),
+      })
+    : "";
+  await ctx.reply(
+    t("ntaskInfo", {
+      title: task.title,
+      due: dueLine,
+      priority: prioLine,
+      reminder: remLine,
+      rule: ruleLine,
+      history: t("infoHistory", { count: info.instanceCount }),
+    }),
+  );
+});
+
 bot.catch((err) => {
   console.error("Bot error:", err.error);
 });
 
-/** For the scheduler: send proactive messages to the user. */
-export async function sendToUser(text: string): Promise<void> {
-  await bot.api.sendMessage(config.TELEGRAM_ALLOWED_USER_ID, text);
+/** For the scheduler and notifications: send proactive messages to the user. */
+export async function sendToUser(text: string, keyboard?: InlineKeyboard): Promise<void> {
+  await bot.api.sendMessage(
+    config.TELEGRAM_ALLOWED_USER_ID,
+    text,
+    keyboard ? { reply_markup: keyboard } : undefined,
+  );
 }
 
 /** Urgent reminder with an acknowledgement button. */

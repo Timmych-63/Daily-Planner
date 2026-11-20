@@ -10,6 +10,12 @@ import { isGoogleConnected } from "./google/auth.js";
 import { drainQueue } from "./google/tasksSync.js";
 import { listLocalTasks } from "./tasks/model.js";
 import { listEvents } from "./google/calendar.js";
+import { dispatchDueNotifications } from "./notifications/dispatch.js";
+import {
+  maybeScheduleDailySlots,
+  maybeScheduleOverdue,
+  maybeScheduleSyncError,
+} from "./notifications/schedule.js";
 
 // M-4: finished confirmation cards and chat history pile up forever — trim
 // both daily. `datetime()` normalizes mixed ISO formats (Z vs offsets) to UTC.
@@ -152,9 +158,15 @@ async function maybeSendBriefing() {
       : t("briefingNothing"),
   );
 
-  if (pendingTasks.length) {
+  const datedTasks = pendingTasks.filter((task) => task.dueDate);
+  const noTimeTasks = pendingTasks.filter((task) => !task.dueDate);
+  if (datedTasks.length) {
     lines.push("", t("briefingTasks"));
-    lines.push(pendingTasks.map((task) => `  • ${task.title}`).join("\n"));
+    lines.push(datedTasks.map((task) => `  • ${task.title}`).join("\n"));
+  }
+  if (noTimeTasks.length) {
+    lines.push("", t("briefingNoTime"));
+    lines.push(noTimeTasks.map((task) => `  • ${task.title}`).join("\n"));
   }
 
   if (todayReminders.length) {
@@ -169,11 +181,19 @@ export function startScheduler() {
   cleanupOldRows();
   setInterval(() => {
     cleanupOldRows();
+    const nowDT = DateTime.now().setZone(config.TIMEZONE);
     // Queued task edits reach Google here; Google being down just keeps the
     // queue waiting (backoff), nothing else in the tick depends on it.
     if (isGoogleConnected()) {
-      drainQueue().catch((err) => console.error("Task sync drain:", err));
+      drainQueue()
+        .then((report) => maybeScheduleSyncError(report.failed, report.errors))
+        .catch((err) => console.error("Task sync drain:", err));
     }
+    // Stage 4: build the day's notification slots (evening, weekly, overdue)
+    // and dispatch whatever is due — restart-safe, no duplicates.
+    maybeScheduleDailySlots(nowDT);
+    maybeScheduleOverdue(nowDT);
+    dispatchDueNotifications().catch((err) => console.error("Notification dispatch:", err));
     fireDueReminders().catch((err) => console.error("Reminder error:", err));
     maybeSendBriefing().catch((err) => console.error("Briefing error:", err));
   }, 60_000);
