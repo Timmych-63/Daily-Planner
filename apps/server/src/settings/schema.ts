@@ -27,7 +27,24 @@ export const settingsSchema = z.object({
   TELEGRAM_BOT_TOKEN: z.string().min(10),
   TELEGRAM_ALLOWED_USER_ID: z.coerce.number().int().positive(),
   // Which API the agent talks to. Only the active provider's key is required.
-  LLM_PROVIDER: z.enum(["openrouter", "openai"]).default("openrouter"),
+  // gemini = Google AI Studio free tier through the official OpenAI-compatible
+  // endpoint (stage 5).
+  LLM_PROVIDER: z.enum(["gemini", "openrouter", "openai"]).default("openrouter"),
+  // Failover for the everyday model. Empty = none (never auto-switch). Paid
+  // providers are allowed here only as an explicit choice, never by default.
+  LLM_FALLBACK_PROVIDER: z.enum(["", "gemini", "openrouter", "openai"]).default(""),
+  // Master switch: false = the agent answers without calling any model.
+  LLM_ENABLED: z.coerce.boolean().default(true),
+  LLM_TEMPERATURE: z.coerce.number().min(0).max(2).default(0.2),
+  LLM_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(300_000).default(90_000),
+  LLM_MAX_TOKENS: z.coerce.number().int().min(256).max(32_000).default(4_000),
+  // Daily cap on model requests (all kinds). 0 = unlimited. Beyond the cap the
+  // agent degrades gracefully instead of erroring.
+  LLM_DAILY_REQUEST_LIMIT: z.coerce.number().int().min(0).max(10_000).default(0),
+  GEMINI_API_KEY: z.string().min(10).or(z.literal("")).default(""),
+  // Free tier at implementation time: gemini-2.5-flash / gemini-2.5-flash-lite.
+  // A setting, not a constant: the model list moves; /diag probes availability.
+  GEMINI_MODEL: z.string().default("gemini-2.5-flash"),
   OPENAI_API_KEY: z.string().min(10).or(z.literal("")).default(""),
   OPENAI_MODEL: z.string().default("gpt-6-luna"),
   // Same role as OPENROUTER_MODEL_STRONG. Empty = never escalate.
@@ -84,7 +101,9 @@ export const settingsSchema = z.object({
   WEEKLY_DAY: z.string().regex(/^[1-7]$/).or(z.literal("")).default(""),
   DATABASE_PATH: z.string().default("./data/reorganizo.db"),
   // Language of every user-facing string (bot messages, briefing, agent replies).
-  LANGUAGE: z.enum(["es", "en"]).default("es"),
+  // "ru" switches the agent prompt to Russian; infrastructure strings fall back
+  // to Spanish until stage 6 (full Russian Telegram UX).
+  LANGUAGE: z.enum(["es", "en", "ru"]).default("es"),
 }).superRefine((s, ctx) => {
   const key = apiKeyFor(s.LLM_PROVIDER);
   if (s[key].length < 10) ctx.addIssue({ code: "custom", path: [key], message: "Required" });
@@ -101,7 +120,15 @@ export type SettingKey = keyof Settings;
 export const looseSettingsSchema = z.object({
   TELEGRAM_BOT_TOKEN: z.string().default("").catch(""),
   TELEGRAM_ALLOWED_USER_ID: z.coerce.number().int().positive().default(0).catch(0),
-  LLM_PROVIDER: z.enum(["openrouter", "openai"]).default("openrouter").catch("openrouter"),
+  LLM_PROVIDER: z.enum(["gemini", "openrouter", "openai"]).default("openrouter").catch("openrouter"),
+  LLM_FALLBACK_PROVIDER: z.enum(["", "gemini", "openrouter", "openai"]).default("").catch(""),
+  LLM_ENABLED: z.coerce.boolean().default(true).catch(true),
+  LLM_TEMPERATURE: z.coerce.number().min(0).max(2).default(0.2).catch(0.2),
+  LLM_TIMEOUT_MS: z.coerce.number().int().min(5_000).max(300_000).default(90_000).catch(90_000),
+  LLM_MAX_TOKENS: z.coerce.number().int().min(256).max(32_000).default(4_000).catch(4_000),
+  LLM_DAILY_REQUEST_LIMIT: z.coerce.number().int().min(0).max(10_000).default(0).catch(0),
+  GEMINI_API_KEY: z.string().default("").catch(""),
+  GEMINI_MODEL: z.string().default("gemini-2.5-flash").catch("gemini-2.5-flash"),
   OPENAI_API_KEY: z.string().default("").catch(""),
   OPENAI_MODEL: z.string().default("gpt-6-luna").catch("gpt-6-luna"),
   OPENAI_MODEL_STRONG: z.string().default("").catch(""),
@@ -151,7 +178,7 @@ export const looseSettingsSchema = z.object({
   EVENING_TIME: z.string().regex(CLOCK_TIME).or(z.literal("")).default("").catch(""),
   WEEKLY_DAY: z.string().regex(/^[1-7]$/).or(z.literal("")).default("").catch(""),
   DATABASE_PATH: z.string().default("./data/reorganizo.db").catch("./data/reorganizo.db"),
-  LANGUAGE: z.enum(["es", "en"]).default("es").catch("es"),
+  LANGUAGE: z.enum(["es", "en", "ru"]).default("es").catch("es"),
 });
 
 export type LooseSettings = z.infer<typeof looseSettingsSchema>;
@@ -168,6 +195,7 @@ export const SETTING_KEYS = Object.keys(settingsSchema.shape) as SettingKey[];
 /** Values that must never travel back to the browser. */
 export const SECRET_KEYS = [
   "TELEGRAM_BOT_TOKEN",
+  "GEMINI_API_KEY",
   "OPENAI_API_KEY",
   "OPENROUTER_API_KEY",
   "GOOGLE_CLIENT_SECRET",
@@ -185,8 +213,10 @@ export const ENV_ONLY_KEYS = ["DATABASE_PATH", "PORT"] as const;
 export const HIDDEN_KEYS = ["WEB_SESSION_SECRET"] as const;
 
 /** The API key the given provider needs; the other provider's key is optional. */
-export function apiKeyFor(provider: "openrouter" | "openai"): "OPENAI_API_KEY" | "OPENROUTER_API_KEY" {
-  return provider === "openai" ? "OPENAI_API_KEY" : "OPENROUTER_API_KEY";
+export function apiKeyFor(
+  provider: "gemini" | "openrouter" | "openai",
+): "GEMINI_API_KEY" | "OPENAI_API_KEY" | "OPENROUTER_API_KEY" {
+  return provider === "openai" ? "OPENAI_API_KEY" : provider === "gemini" ? "GEMINI_API_KEY" : "OPENROUTER_API_KEY";
 }
 
 /**
@@ -240,6 +270,14 @@ export const SETTINGS_META: Record<Exclude<SettingKey, "WEB_SESSION_SECRET">, Se
   TELEGRAM_ALLOWED_USER_ID: { group: "telegram", secret: false, envOnly: false },
   CALLMEBOT_USER: { group: "telegram", secret: false, envOnly: false },
   LLM_PROVIDER: { group: "model", secret: false, envOnly: false },
+  LLM_FALLBACK_PROVIDER: { group: "model", secret: false, envOnly: false },
+  LLM_ENABLED: { group: "model", secret: false, envOnly: false },
+  LLM_TEMPERATURE: { group: "model", secret: false, envOnly: false },
+  LLM_TIMEOUT_MS: { group: "model", secret: false, envOnly: false },
+  LLM_MAX_TOKENS: { group: "model", secret: false, envOnly: false },
+  LLM_DAILY_REQUEST_LIMIT: { group: "model", secret: false, envOnly: false },
+  GEMINI_API_KEY: { group: "model", secret: true, envOnly: false },
+  GEMINI_MODEL: { group: "model", secret: false, envOnly: false },
   OPENAI_API_KEY: { group: "model", secret: true, envOnly: false },
   OPENAI_MODEL: { group: "model", secret: false, envOnly: false },
   OPENAI_MODEL_STRONG: { group: "model", secret: false, envOnly: false },

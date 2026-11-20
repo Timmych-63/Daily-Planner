@@ -9,7 +9,15 @@ import { syncAllLists } from "../google/tasksSync.js";
 import { pendingCount } from "../tasks/queue.js";
 import { completeTaskById, describeTaskInfo, moveTaskById } from "../tasks/recurring.js";
 import { findDuplicates } from "../google/calendar.js";
-import { checkModel, providerName, routingSummary, strongModel } from "../agent/llm.js";
+import {
+  checkModel,
+  LlmError,
+  providerName,
+  routingSummary,
+  strongModel,
+  usageSummary,
+} from "../agent/llm.js";
+import { buildDayPlan, gatherFacts } from "../agent/dayPlanner.js";
 import { sortPlan } from "../agent/plan.js";
 import { claimLink, START_PAYLOAD } from "../setup/telegramLink.js";
 import type { PendingRequest } from "../agent/tools/index.js";
@@ -248,6 +256,7 @@ bot.command(["duplicates", "duplicados"], async (ctx) => {
 bot.command("diag", async (ctx) => {
   await ctx.reply(t("diagRunning", { provider: providerName() }));
   const result = await checkModel();
+  const usage = usageSummary();
   const lines = [
     result.ok
       ? t("diagOk", {
@@ -259,6 +268,11 @@ bot.command("diag", async (ctx) => {
         })
       : t("diagFail", { llm: providerName(), model: result.model, error: result.error ?? "" }),
     t("diagRouting", { routing: routingSummary() }),
+    t("diagUsage", {
+      calls: usage.calls,
+      errors: usage.errors,
+      tokens: usage.promptTokens + usage.completionTokens,
+    }),
   ];
   // The reinforcement model is worth testing here precisely because it is not
   // used every day: a typo in it would only surface on the worst turn.
@@ -274,6 +288,24 @@ bot.command("diag", async (ctx) => {
     );
   }
   await ctx.reply(lines.join("\n"));
+});
+
+// «Спланировать день» без агента: сбор фактов + один структурированный запрос.
+// Текст — готовое предложение; в календарь ничего не пишется.
+bot.command("plan", async (ctx) => {
+  const date = DateTime.now().setZone(config.TIMEZONE).toISODate()!;
+  await ctx.replyWithChatAction("typing");
+  try {
+    const facts = await gatherFacts(date);
+    const plan = await buildDayPlan(facts);
+    await sendLong(ctx, plan.proposal);
+  } catch (err) {
+    const hint =
+      err instanceof LlmError
+        ? err.userHint
+        : t("agentError", { message: (err as Error).message.slice(0, 200) });
+    await ctx.reply(hint);
+  }
 });
 
 bot.on("message:text", async (ctx) => {

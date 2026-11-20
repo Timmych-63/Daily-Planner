@@ -20,6 +20,7 @@ import {
   type RepeatParams,
 } from "../../logic/repeat.js";
 import * as tasksSync from "../../google/tasksSync.js";
+import { buildDayPlan, gatherFacts } from "../../agent/dayPlanner.js";
 import type { PlanAction } from "../plan.js";
 
 /** Definitions in the Chat Completions tools format; the OpenAI client flattens them for Responses. */
@@ -162,6 +163,21 @@ export const toolDefinitions = [
           to: { type: "string", description: "Fin del rango, ISO 8601" },
         },
         required: ["from", "to"],
+      },
+    },
+  },
+  {
+    type: "function",
+    function: {
+      name: "plan_day",
+      description:
+        "Собирает задачи дня (включая просрочки и «без даты»), события календаря и свободные слоты, одним запросом к модели строит ПРЕДЛОЖЕНИЕ плана дня и валидирует его. Только чтение: ничего не записывается. Вызывай, когда пользователь просит «спланировать день» / «что делать сегодня».",
+      parameters: {
+        type: "object",
+        properties: {
+          date: { type: "string", description: "YYYY-MM-DD, по умолчанию сегодня" },
+        },
+        required: [],
       },
     },
   },
@@ -664,6 +680,24 @@ async function runTool(
       // Background refresh when the local mirror is stale; never blocks the read.
       tasksSync.syncIfStale();
       return listLocalTasks({ includeCompleted: Boolean(args.show_completed) }).map(toSummary);
+    }
+
+    case "plan_day": {
+      // Только чтение: сбор фактов SQL + один запрос к модели + валидация.
+      // Ничего не записывает — подтверждение не требуется.
+      const today = DateTime.now().setZone(config.TIMEZONE).toISODate()!;
+      const date = args.date ? String(args.date) : today;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+        return { error: "date debe ser YYYY-MM-DD." };
+      }
+      const facts = await gatherFacts(date);
+      const plan = await buildDayPlan(facts);
+      return {
+        proposal: plan.proposal,
+        blocks: plan.blocks.length,
+        unplaced: plan.unplaced.length,
+        note: "Это предложение, не запись. Передай его пользователю и не вызывай create_event без явного подтверждения.",
+      };
     }
 
     case "create_task": {

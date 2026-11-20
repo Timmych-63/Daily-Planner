@@ -213,3 +213,20 @@ export const notifications = sqliteTable("notifications", {
   lastError: text("last_error"),
   createdAt: text("created_at").notNull(),
 });
+
+// Stage 5: LLM consumption ledger — every model call lands here (chat, day
+// plan, diagnostics, fallback), so quota rules and cost estimates read facts,
+// not guesses.
+export const llmUsage = sqliteTable("llm_usage", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  // chat | plan_day | probe
+  kind: text("kind").notNull(),
+  provider: text("provider").notNull(),
+  model: text("model").notNull(),
+  ok: integer("ok").notNull().default(1),
+  promptTokens: integer("prompt_tokens").notNull().default(0),
+  completionTokens: integer("completion_tokens").notNull().default(0),
+  latencyMs: integer("latency_ms").notNull().default(0),
+  error: text("error"),
+  createdAt: text("created_at").notNull(),
+});

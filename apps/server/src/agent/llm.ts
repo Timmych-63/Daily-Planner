@@ -1,4 +1,8 @@
+import { and, eq, gte } from "drizzle-orm";
+import { DateTime } from "luxon";
+import { db, schema } from "../db/index.js";
 import { config } from "../config.js";
+import * as gemini from "./gemini.js";
 import * as openai from "./openai.js";
 import * as openrouter from "./openrouter.js";
 
@@ -125,29 +129,184 @@ export async function withRetries(model: string, call: () => Promise<ModelReply>
   throw last ?? new LlmError("unknown failure", "Fallo desconocido llamando al modelo.", false);
 }
 
-const provider = () => (config.LLM_PROVIDER === "openai" ? openai : openrouter);
+type ProviderModule = typeof openai;
+type ProviderId = "gemini" | "openrouter" | "openai";
+
+const providerModule = (id: ProviderId): ProviderModule =>
+  id === "openai" ? openai : id === "gemini" ? (gemini as unknown as ProviderModule) : openrouter;
+
+const baseModelOf = (id: ProviderId): string =>
+  id === "openai" ? config.OPENAI_MODEL : id === "gemini" ? config.GEMINI_MODEL : config.OPENROUTER_MODEL;
+
+const provider = (): ProviderModule => providerModule(config.LLM_PROVIDER as ProviderId);
 
 /** Human name of the active provider, for /diag. */
 export function providerName(): string {
-  return config.LLM_PROVIDER === "openai" ? "OpenAI" : "OpenRouter";
+  return { gemini: "Gemini", openai: "OpenAI", openrouter: "OpenRouter" }[config.LLM_PROVIDER as ProviderId];
 }
 
 /** The everyday model of the active provider. */
 export function baseModel(): string {
-  return config.LLM_PROVIDER === "openai" ? config.OPENAI_MODEL : config.OPENROUTER_MODEL;
+  return baseModelOf(config.LLM_PROVIDER as ProviderId);
 }
 
 /** Reinforcement model of the active provider; empty = never escalate. */
 export function strongModel(): string {
-  return config.LLM_PROVIDER === "openai" ? config.OPENAI_MODEL_STRONG : config.OPENROUTER_MODEL_STRONG;
+  switch (config.LLM_PROVIDER as ProviderId) {
+    case "openai":
+      return config.OPENAI_MODEL_STRONG;
+    case "openrouter":
+      return config.OPENROUTER_MODEL_STRONG;
+    default:
+      return ""; // бесплатный tier Gemini: усиление не настроено
+  }
+}
+
+// ── Потребление LLM (этап 5, §7 плана) ────────────────────────────────────
+
+export type LlmCallKind = "chat" | "plan_day" | "probe";
+
+function recordUsage(
+  kind: LlmCallKind,
+  providerId: string,
+  model: string,
+  ok: boolean,
+  promptTokens: number,
+  completionTokens: number,
+  latencyMs: number,
+  error: string | null,
+): void {
+  db.insert(schema.llmUsage)
+    .values({
+      kind,
+      provider: providerId,
+      model,
+      ok: ok ? 1 : 0,
+      promptTokens,
+      completionTokens,
+      latencyMs,
+      error,
+      createdAt: new Date().toISOString(),
+    })
+    .run();
+}
+
+const localDayStart = (): string =>
+  DateTime.now().setZone(config.TIMEZONE).startOf("day").toISO()!;
+
+/** Сколько успешных запросов к модели сделано сегодня (для дневного лимита). */
+export function todayUsageCount(): number {
+  return db
+    .select()
+    .from(schema.llmUsage)
+    .where(and(gte(schema.llmUsage.createdAt, localDayStart()), eq(schema.llmUsage.ok, 1)))
+    .all().length;
+}
+
+function enforceDailyLimit(): void {
+  const limit = config.LLM_DAILY_REQUEST_LIMIT;
+  if (limit <= 0) return;
+  if (todayUsageCount() >= limit) {
+    throw new LlmError(
+      `daily request limit reached (${limit})`,
+      "Дневной лимит запросов к ИИ исчерпан. Кнопки, напоминания и синхронизация работают без ИИ; лимит сбрасывается в полночь или меняется в настройках.",
+      false,
+    );
+  }
+}
+
+/** Сводка за сегодня для /diag и панели. */
+export function usageSummary(): { calls: number; ok: number; errors: number; promptTokens: number; completionTokens: number } {
+  const rows = db
+    .select()
+    .from(schema.llmUsage)
+    .where(gte(schema.llmUsage.createdAt, localDayStart()))
+    .all();
+  return {
+    calls: rows.length,
+    ok: rows.filter((r) => r.ok === 1).length,
+    errors: rows.filter((r) => r.ok === 0).length,
+    promptTokens: rows.reduce((s, r) => s + r.promptTokens, 0),
+    completionTokens: rows.reduce((s, r) => s + r.completionTokens, 0),
+  };
 }
 
 /**
- * One model turn. `model` defaults to the cheap one; the agent passes the
- * reinforcement model once a turn has shown the cheap one cannot handle it.
+ * Один ход модели. `model` — повседневная модель по умолчанию; агент передаёт
+ * усиленную модель, когда обычная не справилась. При неудаче — прозрачный
+ * failover ТОЛЬКО на явно настроенного резервного провайдера (§11: никаких
+ * платных автопереключений; каждый вызов попадает в llm_usage).
  */
-export function callModel(messages: ChatMessage[], tools: unknown, model: string = baseModel()): Promise<ModelReply> {
-  return provider().callModel(messages, tools, model);
+export async function callModel(
+  messages: ChatMessage[],
+  tools: unknown,
+  model: string = baseModel(),
+  kind: LlmCallKind = "chat",
+): Promise<ModelReply> {
+  if (!config.LLM_ENABLED) {
+    throw new LlmError("llm disabled", "ИИ выключен в настройках.", false);
+  }
+  enforceDailyLimit();
+  const started = Date.now();
+  try {
+    const reply = await provider().callModel(messages, tools, model);
+    recordUsage(
+      kind,
+      reply.provider ?? config.LLM_PROVIDER,
+      model,
+      true,
+      reply.usage?.prompt ?? 0,
+      reply.usage?.completion ?? 0,
+      Date.now() - started,
+      null,
+    );
+    return reply;
+  } catch (err) {
+    const failure = err instanceof LlmError ? err : new LlmError(String((err as Error).message), "Неизвестная ошибка модели.", false);
+    recordUsage(
+      kind,
+      config.LLM_PROVIDER,
+      model,
+      false,
+      0,
+      0,
+      Date.now() - started,
+      failure.message.slice(0, 300),
+    );
+    const fallback = config.LLM_FALLBACK_PROVIDER as ProviderId | "";
+    if (!fallback || fallback === config.LLM_PROVIDER) throw failure;
+    console.warn(`[llm] failover: ${config.LLM_PROVIDER} → ${fallback}`);
+    const fbStarted = Date.now();
+    try {
+      const reply = await providerModule(fallback).callModel(messages, tools, baseModelOf(fallback));
+      recordUsage(
+        kind,
+        fallback,
+        baseModelOf(fallback),
+        true,
+        reply.usage?.prompt ?? 0,
+        reply.usage?.completion ?? 0,
+        Date.now() - fbStarted,
+        null,
+      );
+      return reply;
+    } catch (fallbackErr) {
+      const fbFailure = fallbackErr instanceof LlmError
+        ? fallbackErr
+        : new LlmError(String((fallbackErr as Error).message), "Неизвестная ошибка модели.", false);
+      recordUsage(
+        kind,
+        fallback,
+        baseModelOf(fallback),
+        false,
+        0,
+        0,
+        Date.now() - fbStarted,
+        fbFailure.message.slice(0, 300),
+      );
+      throw fallbackErr;
+    }
+  }
 }
 
 /** One line describing where a request would be routed, for /diag. */
@@ -184,6 +343,16 @@ export async function checkModel(model: string = baseModel()): Promise<Diagnosti
   const started = Date.now();
   try {
     const reply = await provider().singleCall([{ role: "user", content: "Reply with: ok" }], PROBE_TOOLS, model);
+    recordUsage(
+      "probe",
+      reply.provider ?? config.LLM_PROVIDER,
+      model,
+      true,
+      reply.usage?.prompt ?? 0,
+      reply.usage?.completion ?? 0,
+      Date.now() - started,
+      null,
+    );
     return {
       ok: true,
       model,
@@ -192,6 +361,16 @@ export async function checkModel(model: string = baseModel()): Promise<Diagnosti
       cost: reply.usage?.cost,
     };
   } catch (err) {
+    recordUsage(
+      "probe",
+      config.LLM_PROVIDER,
+      model,
+      false,
+      0,
+      0,
+      Date.now() - started,
+      err instanceof Error ? err.message.slice(0, 300) : "unknown",
+    );
     return {
       ok: false,
       model,

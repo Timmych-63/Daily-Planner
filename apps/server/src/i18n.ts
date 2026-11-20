@@ -173,6 +173,8 @@ const es = {
   prioLow: "Baja",
   prioMedium: "Media",
   prioHigh: "Alta",
+
+  diagUsage: "IA hoy: {calls} pedido(s), {errors} error(es), {tokens} tokens.",
   setupLlmNoKey: "Primero guardá la API key de {provider}.",
 } as const;
 
@@ -337,13 +339,17 @@ const en: Record<MessageKey, string> = {
   prioLow: "Low",
   prioMedium: "Medium",
   prioHigh: "High",
+
+  diagUsage: "AI today: {calls} request(s), {errors} error(s), {tokens} tokens.",
 };
 
 const tables: Record<"es" | "en", Record<MessageKey, string>> = { es, en };
 
 /** Current UI language, read fresh so a settings change applies on next call. */
 export function locale(): "es" | "en" {
-  return config.LANGUAGE;
+  // «ru» переключает промпт агента (prompt.ts); строки инфраструктуры пока
+  // испанские — полный русский Telegram-UX приходит на этапе 6.
+  return config.LANGUAGE === "ru" ? "es" : config.LANGUAGE;
 }
 
 /** Translates a key, replacing {placeholders} with the given params. */
