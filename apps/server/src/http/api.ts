@@ -10,7 +10,8 @@ import { writeMany } from "../settings/store.js";
 import { isGoogleConnected } from "../google/auth.js";
 import { isBotRunning } from "../bot/bot.js";
 import { getEvent, listEvents } from "../google/calendar.js";
-import { listTasks } from "../google/tasks.js";
+import { listLocalTasks } from "../tasks/model.js";
+import { syncIfStale, syncStatus } from "../google/tasksSync.js";
 import { requireSession, setSessionCookie } from "./auth.js";
 import { LoginRateLimiter } from "./rateLimit.js";
 
@@ -102,7 +103,28 @@ apiRoutes.get("/api/events/:id", async (c) => {
   return event ? c.json(event) : c.json({ error: "not found" }, 404);
 });
 
-apiRoutes.get("/api/tasks", async (c) => c.json(await listTasks(true)));
+apiRoutes.get("/api/tasks", (c) => {
+  // Refresh the local mirror in the background when it is stale; the read
+  // itself answers from SQLite and never waits for Google.
+  syncIfStale();
+  const includeCompleted = c.req.query("completed") !== "false";
+  return c.json(
+    listLocalTasks({ includeCompleted }).map((row) => ({
+      id: row.googleTaskId ?? `local-${row.id}`,
+      title: row.title,
+      notes: row.notes || undefined,
+      due: row.dueDate ?? undefined,
+      completed: row.status === "completed",
+      // Extras the panel may use; unknown to the old SPA shape, safe to add.
+      priority: row.priority,
+      hasTime: row.hasTime === 1,
+      reminderAt: row.reminderAt ?? undefined,
+      source: row.source,
+    })),
+  );
+});
+
+apiRoutes.get("/api/sync/status", (c) => c.json(syncStatus()));
 
 apiRoutes.get("/api/notes", (c) =>
   c.json(db.select().from(schema.notes).orderBy(desc(schema.notes.updatedAt)).all()),
@@ -138,10 +160,8 @@ apiRoutes.get("/api/stats", async (c) => {
   const start = ref.startOf("week");
   const end = ref.endOf("week");
 
-  const [events, tasks] = await Promise.all([
-    listEvents(start.toISO()!, end.toISO()!),
-    listTasks(true),
-  ]);
+  const events = await listEvents(start.toISO()!, end.toISO()!);
+  const tasks = listLocalTasks({ includeCompleted: true });
 
   const hoursByTitle = new Map<string, number>();
   for (const e of events) {
@@ -153,7 +173,7 @@ apiRoutes.get("/api/stats", async (c) => {
     .map(([title, hours]) => ({ title, hours: Math.round(hours * 10) / 10 }))
     .sort((a, b) => b.hours - a.hours);
 
-  const completed = tasks.filter((t) => t.completed).length;
+  const completed = tasks.filter((t) => t.status === "completed").length;
 
   return c.json({
     weekStart: start.toISODate(),

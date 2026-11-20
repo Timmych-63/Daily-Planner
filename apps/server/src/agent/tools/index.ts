@@ -3,7 +3,15 @@ import { DateTime } from "luxon";
 import { db, schema } from "../../db/index.js";
 import { config } from "../../config.js";
 import * as calendar from "../../google/calendar.js";
-import * as gtasks from "../../google/tasks.js";
+import {
+  archiveLocal,
+  listLocalTasks,
+  localComplete,
+  localCreate,
+  resolveTaskRef,
+  type TaskRow,
+} from "../../tasks/model.js";
+import * as tasksSync from "../../google/tasksSync.js";
 import type { PlanAction } from "../plan.js";
 
 /** Definitions in the Chat Completions tools format; the OpenAI client flattens them for Responses. */
@@ -488,6 +496,15 @@ export async function executeTool(
   return result;
 }
 
+/** UI shape the agent has always seen; local-only tasks get a "local-" id. */
+const toSummary = (row: TaskRow) => ({
+  id: row.googleTaskId ?? `local-${row.id}`,
+  title: row.title,
+  notes: row.notes || undefined,
+  due: row.dueDate ?? undefined,
+  completed: row.status === "completed",
+});
+
 async function runTool(
   name: string,
   args: Record<string, unknown>,
@@ -618,23 +635,42 @@ async function runTool(
       };
     }
 
-    case "list_tasks":
-      return gtasks.listTasks(Boolean(args.show_completed));
+    case "list_tasks": {
+      // Background refresh when the local mirror is stale; never blocks the read.
+      tasksSync.syncIfStale();
+      return listLocalTasks({ includeCompleted: Boolean(args.show_completed) }).map(toSummary);
+    }
 
-    case "create_task":
-      return gtasks.createTask(
-        String(args.title),
-        args.due_date ? String(args.due_date) : undefined,
-        args.notes ? String(args.notes) : undefined,
-      );
+    case "create_task": {
+      // Google Tasks keeps only the date: a to-do has a due DATE, its time of
+      // day (if any) lives in a separate reminder, never in the due field.
+      const due = args.due_date ? String(args.due_date) : undefined;
+      if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) {
+        return { error: "due_date debe ser YYYY-MM-DD (Google Tasks no guarda hora del día)." };
+      }
+      const row = localCreate({
+        title: String(args.title),
+        notes: args.notes ? String(args.notes) : undefined,
+        dueDate: due ?? null,
+      });
+      // The write landed locally and is queued for Google: report it as done.
+      return { ...toSummary(row), queued: true };
+    }
 
-    case "complete_task":
-      await gtasks.completeTask(String(args.task_id));
+    case "complete_task": {
+      const row = resolveTaskRef(String(args.task_id));
+      if (!row || row.deletedAt) {
+        return { error: `No existe un to-do con id "${args.task_id}". Llamá a list_tasks.` };
+      }
+      localComplete(row.id);
       return { completed: true };
+    }
 
     case "delete_task": {
       if (!ctx.confirmed) return stage(ctx, { tool: "delete_task", args });
-      await gtasks.deleteTask(String(args.task_id));
+      const row = resolveTaskRef(String(args.task_id));
+      if (!row || row.deletedAt) return { gone: true };
+      archiveLocal(row.id);
       return { deleted: true };
     }
 

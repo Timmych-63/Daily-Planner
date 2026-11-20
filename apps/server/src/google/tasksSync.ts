@@ -335,3 +335,29 @@ export function syncStatus() {
     },
   };
 }
+
+// ── Fire-and-forget background refresh ───────────────────────────────────
+
+let syncInFlight: Promise<SyncReport> | null = null;
+
+/**
+ * Kicks a background sync when the last pull is older than maxAgeMs. Never
+ * blocks the caller and never throws: failures only leave a trace in
+ * sync_state. Concurrent calls collapse into one in-flight sync.
+ */
+export function syncIfStale(maxAgeMs = 10 * 60_000, api: TasksApi = googleTasksApi()): void {
+  if (syncInFlight || !isGoogleConnected()) return;
+  const last = db
+    .select()
+    .from(schema.syncState)
+    .all()
+    .map((s) => s.lastSyncAt)
+    .filter((x): x is string => Boolean(x))
+    .sort()
+    .at(-1);
+  if (last && Date.now() - new Date(last).getTime() < maxAgeMs) return;
+  syncInFlight = syncAllLists(api).finally(() => {
+    syncInFlight = null;
+  });
+  syncInFlight.catch(() => {});
+}

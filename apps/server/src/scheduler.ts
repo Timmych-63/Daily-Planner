@@ -7,8 +7,9 @@ import { config } from "./config.js";
 import { locale, t } from "./i18n.js";
 import { sendReminderAttempt, sendToUser } from "./bot/bot.js";
 import { isGoogleConnected } from "./google/auth.js";
+import { drainQueue } from "./google/tasksSync.js";
+import { listLocalTasks } from "./tasks/model.js";
 import { listEvents } from "./google/calendar.js";
-import { listTasks } from "./google/tasks.js";
 
 // M-4: finished confirmation cards and chat history pile up forever — trim
 // both daily. `datetime()` normalizes mixed ISO formats (Z vs offsets) to UTC.
@@ -127,10 +128,9 @@ async function maybeSendBriefing() {
 
   const dayStart = now.startOf("day");
   const dayEnd = now.endOf("day");
-  const [events, tasks] = await Promise.all([
-    listEvents(dayStart.toISO()!, dayEnd.toISO()!),
-    listTasks(false),
-  ]);
+  const events = await listEvents(dayStart.toISO()!, dayEnd.toISO()!);
+  // Tasks come from the local model: the briefing works even with Google down.
+  const pendingTasks = listLocalTasks({ includeCompleted: false });
   const todayReminders = db
     .select()
     .from(schema.reminders)
@@ -152,7 +152,6 @@ async function maybeSendBriefing() {
       : t("briefingNothing"),
   );
 
-  const pendingTasks = tasks.filter((task) => !task.completed);
   if (pendingTasks.length) {
     lines.push("", t("briefingTasks"));
     lines.push(pendingTasks.map((task) => `  • ${task.title}`).join("\n"));
@@ -170,6 +169,11 @@ export function startScheduler() {
   cleanupOldRows();
   setInterval(() => {
     cleanupOldRows();
+    // Queued task edits reach Google here; Google being down just keeps the
+    // queue waiting (backoff), nothing else in the tick depends on it.
+    if (isGoogleConnected()) {
+      drainQueue().catch((err) => console.error("Task sync drain:", err));
+    }
     fireDueReminders().catch((err) => console.error("Reminder error:", err));
     maybeSendBriefing().catch((err) => console.error("Briefing error:", err));
   }, 60_000);

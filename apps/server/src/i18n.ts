@@ -128,6 +128,12 @@ const es = {
   setupTelegramBusy:
     "Otro programa está leyendo los mensajes de este bot (¿otra copia de Reorganizo corriendo?).",
   setupGoogleNotConnected: "Google todavía no está conectado.",
+
+  syncRunning: "Sincronizando tareas con Google...",
+  syncDone:
+    "✅ Sync listo: {lists} listas, {pulled} tareas leídas, +{created} nuevas, {archived} archivadas. Cola pendiente: {pending}.",
+  syncFail:
+    "❌ Google no respondió: {error}\nTus cambios locales están guardados y se enviarán cuando vuelva la conexión.",
   setupLlmNoKey: "Primero guardá la API key de {provider}.",
 } as const;
 
@@ -247,6 +253,12 @@ const en: Record<MessageKey, string> = {
     "Another program is reading this bot's messages (another copy of Reorganizo running?).",
   setupGoogleNotConnected: "Google is not connected yet.",
   setupLlmNoKey: "Save the {provider} API key first.",
+
+  syncRunning: "Syncing tasks with Google...",
+  syncDone:
+    "✅ Sync done: {lists} lists, {pulled} tasks read, +{created} new, {archived} archived. Queue pending: {pending}.",
+  syncFail:
+    "❌ Google did not respond: {error}\nYour local changes are saved and will be sent when the connection is back.",
 };
 
 const tables: Record<"es" | "en", Record<MessageKey, string>> = { es, en };

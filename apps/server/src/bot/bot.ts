@@ -3,6 +3,8 @@ import { DateTime } from "luxon";
 import { config } from "../config.js";
 import { t } from "../i18n.js";
 import { isGoogleConnected } from "../google/auth.js";
+import { syncAllLists } from "../google/tasksSync.js";
+import { pendingCount } from "../tasks/queue.js";
 import { findDuplicates } from "../google/calendar.js";
 import { checkModel, providerName, routingSummary, strongModel } from "../agent/llm.js";
 import { sortPlan } from "../agent/plan.js";
@@ -176,6 +178,29 @@ bot.command("start", async (ctx) => {
 
 bot.command("web", async (ctx) => {
   await ctx.reply(t("webPanel", { url: config.PUBLIC_URL }));
+});
+
+// Полная синхронизация задач вручную; отчёт показывает очередь и сбои.
+bot.command(["sync", "sincronizar"], async (ctx) => {
+  if (!isGoogleConnected()) {
+    await ctx.reply(t("needsGoogle", { url: `${config.PUBLIC_URL}/oauth/login` }));
+    return;
+  }
+  await ctx.reply(t("syncRunning"));
+  const report = await syncAllLists();
+  if (!report.ok) {
+    await ctx.reply(t("syncFail", { error: report.error ?? "?" }));
+    return;
+  }
+  await ctx.reply(
+    t("syncDone", {
+      lists: report.lists,
+      pulled: report.pulled,
+      created: report.created,
+      archived: report.archived,
+      pending: pendingCount(),
+    }),
+  );
 });
 
 bot.command("reset", async (ctx) => {

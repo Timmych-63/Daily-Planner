@@ -271,6 +271,15 @@ export function findTaskByGoogleId(googleId: string): TaskRow | undefined {
   return db.select().from(schema.tasks).where(eq(schema.tasks.googleTaskId, googleId)).get();
 }
 
+/** Accepts a google id, a bare local id, or "local-<id>" (what list tools return
+ * for tasks that have not been pushed to Google yet). */
+export function resolveTaskRef(ref: string): TaskRow | undefined {
+  const trimmed = ref.trim();
+  const localMatch = trimmed.match(/^(?:local-)?(\d+)$/);
+  if (localMatch) return getTaskById(Number(localMatch[1]));
+  return findTaskByGoogleId(trimmed);
+}
+
 /** Active tasks, soonest due first; dateless ones at the end. */
 export function listLocalTasks(opts: { includeCompleted?: boolean } = {}): TaskRow[] {
   const rows = db.select().from(schema.tasks).where(isNull(schema.tasks.deletedAt)).all();
