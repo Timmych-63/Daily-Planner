@@ -21,6 +21,8 @@ export function enqueueTaskOp(input: {
   op: TaskOp;
   localId: number;
   idempotencyKey: string;
+  /** Snapshot for delete ops: the row may be archived before the drain runs. */
+  googleTaskId?: string | null;
 }): boolean {
   const now = new Date().toISOString();
   const res = db
@@ -29,6 +31,7 @@ export function enqueueTaskOp(input: {
       op: input.op,
       payload: JSON.stringify({ localId: input.localId }),
       localId: input.localId,
+      googleTaskId: input.googleTaskId ?? null,
       idempotencyKey: input.idempotencyKey,
       nextRunAt: now,
       createdAt: now,

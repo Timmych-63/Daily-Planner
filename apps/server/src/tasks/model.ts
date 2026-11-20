@@ -255,6 +255,7 @@ export function archiveLocal(localId: number, opts: { skipQueue?: boolean } = {}
     enqueueTaskOp({
       op: "delete",
       localId,
+      googleTaskId: row.googleTaskId,
       idempotencyKey: `task:${localId}:delete:${t}`,
     });
   }
