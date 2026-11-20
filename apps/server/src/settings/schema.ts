@@ -72,6 +72,16 @@ export const settingsSchema = z.object({
   // urgent reminders. Empty = no calls (message retries only).
   CALLMEBOT_USER: z.string().default(""),
   BRIEFING_TIME: z.string().regex(CLOCK_TIME).or(z.literal("")).default("07:30"),
+  // Quiet hours (stage 4): non-urgent notifications falling inside the window
+  // are moved to QUIET_TO. Empty = disabled. QUIET_TO may be past midnight.
+  QUIET_FROM: z.string().regex(CLOCK_TIME).or(z.literal("")).default(""),
+  QUIET_TO: z.string().regex(CLOCK_TIME).or(z.literal("")).default(""),
+  // Minutes before a task's reminder_at to send a pre-notification. 0 = off.
+  PRE_REMIND_MIN: z.coerce.number().int().min(0).max(720).default(0),
+  // Evening wrap-up time (tomorrow preview + today's undone tasks). Empty = off.
+  EVENING_TIME: z.string().regex(CLOCK_TIME).or(z.literal("")).default(""),
+  // Weekly report weekday, ISO number 1..7 (Mon..Sun). Empty = off.
+  WEEKLY_DAY: z.string().regex(/^[1-7]$/).or(z.literal("")).default(""),
   DATABASE_PATH: z.string().default("./data/reorganizo.db"),
   // Language of every user-facing string (bot messages, briefing, agent replies).
   LANGUAGE: z.enum(["es", "en"]).default("es"),
@@ -135,6 +145,11 @@ export const looseSettingsSchema = z.object({
     .catch("America/Santiago"),
   CALLMEBOT_USER: z.string().default("").catch(""),
   BRIEFING_TIME: z.string().regex(CLOCK_TIME).or(z.literal("")).default("07:30").catch("07:30"),
+  QUIET_FROM: z.string().regex(CLOCK_TIME).or(z.literal("")).default("").catch(""),
+  QUIET_TO: z.string().regex(CLOCK_TIME).or(z.literal("")).default("").catch(""),
+  PRE_REMIND_MIN: z.coerce.number().int().min(0).max(720).default(0).catch(0),
+  EVENING_TIME: z.string().regex(CLOCK_TIME).or(z.literal("")).default("").catch(""),
+  WEEKLY_DAY: z.string().regex(/^[1-7]$/).or(z.literal("")).default("").catch(""),
   DATABASE_PATH: z.string().default("./data/reorganizo.db").catch("./data/reorganizo.db"),
   LANGUAGE: z.enum(["es", "en"]).default("es").catch("es"),
 });
@@ -204,6 +219,11 @@ export const EMPTY_ALLOWED_KEYS = [
   "OPENROUTER_MODEL_STRONG",
   "OPENROUTER_MAX_PRICE",
   "OPENROUTER_PROVIDER_ORDER",
+  // Notification settings (stage 4): empty = the feature is disabled.
+  "QUIET_FROM",
+  "QUIET_TO",
+  "EVENING_TIME",
+  "WEEKLY_DAY",
 ] as const;
 
 export type SettingGroup = "telegram" | "model" | "google" | "server" | "web" | "preferences";
@@ -240,6 +260,11 @@ export const SETTINGS_META: Record<Exclude<SettingKey, "WEB_SESSION_SECRET">, Se
   TIMEZONE: { group: "preferences", secret: false, envOnly: false },
   LANGUAGE: { group: "preferences", secret: false, envOnly: false },
   BRIEFING_TIME: { group: "preferences", secret: false, envOnly: false },
+  QUIET_FROM: { group: "preferences", secret: false, envOnly: false },
+  QUIET_TO: { group: "preferences", secret: false, envOnly: false },
+  PRE_REMIND_MIN: { group: "preferences", secret: false, envOnly: false },
+  EVENING_TIME: { group: "preferences", secret: false, envOnly: false },
+  WEEKLY_DAY: { group: "preferences", secret: false, envOnly: false },
 };
 
 /** Keys exposed to the UI, grouped-display order included. */

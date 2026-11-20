@@ -33,6 +33,8 @@ export interface TaskInput {
   reminderAt?: string | null;
   durationMin?: number | null;
   listId?: string;
+  /** Set when the task is the current instance of a recurring series (stage 4). */
+  repeatRuleId?: number;
 }
 
 const now = () => new Date().toISOString();
@@ -179,6 +181,7 @@ export function localCreate(input: TaskInput): TaskRow {
       status: "needsAction",
       source: "local",
       dirty: 1,
+      repeatRuleId: input.repeatRuleId ?? null,
       updatedAt: t,
     })
     .returning()

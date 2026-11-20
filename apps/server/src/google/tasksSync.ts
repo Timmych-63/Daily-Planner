@@ -190,6 +190,9 @@ export async function drainQueue(api: TasksApi = googleTasksApi()): Promise<Drai
             title: row.title,
             notes: row.notes || undefined,
             due: duePayload,
+            // Recycled recurring instances reuse the same Google task: if the
+            // user completed it in Google meanwhile, the patch brings it back.
+            status: row.status === "completed" ? "completed" : "needsAction",
           });
           db.update(schema.tasks).set({ dirty: 0, updatedAt: new Date().toISOString() })
             .where(eq(schema.tasks.id, row.id)).run();

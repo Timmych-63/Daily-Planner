@@ -158,7 +158,7 @@ describe("push: очередь операций", () => {
     calls.length = 0;
     const r = await drainQueue(api);
     expect(r.applied).toBe(2);
-    expect(calls).toContain(`patch:${gid}:title+notes+due`);
+    expect(calls).toContain(`patch:${gid}:title+notes+due+status`);
     expect(calls).toContain(`patch:${gid}:status`);
     expect([...remote.values()][0]!.title).toBe("Позвонить врачу");
     expect([...remote.values()][0]!.status).toBe("completed");

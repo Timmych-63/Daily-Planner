@@ -161,3 +161,55 @@ export const syncState = sqliteTable("sync_state", {
   updatedMax: text("updated_max"),
   lastError: text("last_error"),
 });
+
+// ── Stage 4: recurring tasks and reliable notifications ──────────────────
+
+// Rule of a recurring series. The current instance is a normal task row with
+// tasks.repeat_rule_id pointing here; history lives in repeat_instances.
+export const repeatRules = sqliteTable("repeat_rules", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  // daily | weekdays | weekends | by_days | every_n_days | weekly | biweekly |
+  // monthly | yearly | after_completion
+  kind: text("kind").notNull(),
+  // JSON: days/n/fromDate/untilDate/count/anchorDay/anchorMonth
+  params: text("params").notNull().default("{}"),
+  // 0 when the series ended (bounds reached) — kept for history.
+  active: integer("active").notNull().default(1),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
+// One row per generated instance: the execution history of the series
+// (completions, skips, transfers) — nothing is ever lost.
+export const repeatInstances = sqliteTable("repeat_instances", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  ruleId: integer("rule_id").notNull(),
+  taskId: integer("task_id"),
+  dueDate: text("due_date"), // YYYY-MM-DD
+  // pending | done | skipped | moved | cancelled
+  status: text("status").notNull().default("pending"),
+  completedAt: text("completed_at"),
+  movedTo: text("moved_to"),
+  // Snapshot of the Google task id this instance lived in (for history).
+  googleTaskId: text("google_task_id"),
+  createdAt: text("created_at").notNull(),
+});
+
+// Persistent schedule of outgoing notifications: survives restarts, no
+// duplicates (idempotency key), no retro-storm (past-due ones are dropped,
+// not sent).
+export const notifications = sqliteTable("notifications", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
+  // kind|date|subject — the same notification scheduled twice lands once.
+  idempotencyKey: text("idempotency_key").notNull().unique(),
+  // reminder | pre_reminder | overdue | evening | weekly | sync_error
+  kind: text("kind").notNull(),
+  // JSON: { line?, taskId?, reminderId?, urgent? } — long texts (evening,
+  // weekly) are built at dispatch time so the content is never stale.
+  payload: text("payload").notNull(),
+  scheduledAt: text("scheduled_at").notNull(),
+  sentAt: text("sent_at"),
+  attempts: integer("attempts").notNull().default(0),
+  lastError: text("last_error"),
+  createdAt: text("created_at").notNull(),
+});

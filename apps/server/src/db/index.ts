@@ -120,6 +120,39 @@ CREATE TABLE IF NOT EXISTS sync_state (
   updated_max TEXT,
   last_error TEXT
 );
+CREATE TABLE IF NOT EXISTS repeat_rules (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  kind TEXT NOT NULL,
+  params TEXT NOT NULL DEFAULT '{}',
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS repeat_instances (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  rule_id INTEGER NOT NULL,
+  task_id INTEGER,
+  due_date TEXT,
+  status TEXT NOT NULL DEFAULT 'pending',
+  completed_at TEXT,
+  moved_to TEXT,
+  google_task_id TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_repeat_instances_rule ON repeat_instances (rule_id);
+CREATE INDEX IF NOT EXISTS idx_repeat_instances_task ON repeat_instances (task_id);
+CREATE TABLE IF NOT EXISTS notifications (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  idempotency_key TEXT NOT NULL UNIQUE,
+  kind TEXT NOT NULL,
+  payload TEXT NOT NULL,
+  scheduled_at TEXT NOT NULL,
+  sent_at TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  last_error TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_notifications_due ON notifications (sent_at, scheduled_at);
 `);
 
 // Columns added after the first release: idempotent ALTERs.
