@@ -176,6 +176,7 @@ docker compose logs -f       # убедиться, что миграции пр�
 | 7 | Аналитика на SQL и русская веб-панель | ✅ готово — ветка `daily-planner/stage-7` |
 | 8 | Интеграционное тестирование | ✅ готово — ветка `daily-planner/stage-8` (9 автотестов + [чек-лист живых шагов](docs/audit/INTEGRATION_CHECKLIST.md)) |
 | 9 | Релиз: финальное переименование, README по развёртыванию, RELEASE_NOTES | ✅ готово — ветка `daily-planner/stage-9` ([RELEASE_NOTES.md](RELEASE_NOTES.md), [RELEASE_CHECKLIST.md](docs/audit/RELEASE_CHECKLIST.md)) |
+| Пост-релиз | v1.0.1: `TELEGRAM_API_ROOT` (обход блокировки Telegram на хостинге через Cloudflare Worker-релей, воркер в корне репо), развёртывание на проде | ✅ готово — коммит `bd58a7d`, ветка `daily-planner/stage-9`, влито в `main` |
 
 ## Как ведётся разработка
 
