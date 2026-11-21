@@ -1,0 +1,51 @@
+# Daily Planner — production deployment (SECURITY_AUDIT.md C-2).
+#
+# Start:            docker compose up -d --build
+# Logs:             docker compose logs -f
+# Stop (restores):  docker compose stop
+#
+# Security posture:
+# - the panel port is bound to 127.0.0.1 only; expose it through an HTTPS
+#   reverse proxy (Caddy / Nginx / Traefik) instead of publishing 8080;
+# - the container runs as the non-root "node" user (uid 1000), root filesystem
+#   is read-only, /tmp is tmpfs, privileges cannot be escalated;
+# - healthcheck: /health inside the container every 30s.
+#
+# IMPORTANT (bind mount): the host ./data directory must be writable by
+# uid 1000:  chown -R 1000:1000 ./data
+#
+# Before the first start: cp .env.example .env and fill in the values
+# (TOKEN_ENCRYPTION_KEY is required for STRICT_CONFIG=1).
+services:
+  daily-planner:
+    build: .
+    image: daily-planner:latest
+    container_name: daily-planner
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"
+    env_file:
+      - .env
+    environment:
+      DATABASE_PATH: /data/reorganizo.db
+      PORT: 8080
+      STRICT_CONFIG: ${STRICT_CONFIG:-0}
+    volumes:
+      - ./data:/data
+    tmpfs:
+      - /tmp
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s

@@ -1,0 +1,16 @@
+{
+  "name": "reorganizo",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "author": "Ramiro Figueroa (Uncheck4164)",
+  "scripts": {
+    "dev": "pnpm --filter @reorganizo/server dev",
+    "dev:web": "pnpm --filter @reorganizo/web dev",
+    "build": "pnpm --filter @reorganizo/web build && pnpm --filter @reorganizo/server build",
+    "build:mcp": "pnpm --filter @reorganizo/mcp build",
+    "start": "pnpm --filter @reorganizo/server start",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r --if-present test"
+  }
+}
