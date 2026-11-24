@@ -16,7 +16,7 @@ import {
  * Google двигает; доступность конкретной проверяется пробой /diag).
  */
 
-const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+const ENDPOINT = (process.env.GEMINI_API_ROOT || "https://generativelanguage.googleapis.com") + "/v1beta/openai/chat/completions";
 
 function hintFor(status: number | undefined, message: string, model: string): string {
   switch (status) {
